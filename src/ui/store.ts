@@ -32,7 +32,18 @@ export interface ComposeState {
   sourceMessageId: number | null
   /** The thread a reply or forward belongs to: it is written inline only there. */
   threadId?: string | null
+  /**
+   * Set from ⌘↵ until main has saved and queued the send. The card is gone
+   * and the keys are the app's again at once, so a slow main process never
+   * leaves ⌘K or the list keys dead. A failed send brings the card back.
+   */
+  sending?: number
+  /** Why the last send failed, shown when the card comes back. */
+  sendError?: string | null
 }
+
+/** A compose is on screen and owns the keys: one being sent is not. */
+export const composeOpen = (c: ComposeState | null | undefined): c is ComposeState => !!c && c.sending == null
 
 /** The single action `z` or the toast can still take back. Each new one replaces it. */
 export interface UndoEntry {

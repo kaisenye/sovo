@@ -188,6 +188,22 @@ function createWindow(): void {
     openOutside(url)
     return { action: 'deny' }
   })
+  // A message body is a sandboxed frame with no same-origin access, so a key
+  // pressed after clicking into it never reaches the app's listeners. Main
+  // sees every key in the window; the renderer replays it only while focus is
+  // in a frame (`replayFrameKey`), so nothing runs twice.
+  win.webContents.on('before-input-event', (_e, input) => {
+    if (input.type !== 'keyDown') return
+    win.webContents.send('keys:frame', {
+      key: input.key,
+      code: input.code,
+      shift: input.shift,
+      control: input.control,
+      alt: input.alt,
+      meta: input.meta,
+      repeat: input.isAutoRepeat
+    })
+  })
 
   if (process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL)

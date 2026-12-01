@@ -22,6 +22,7 @@ import { RemindPicker } from './RemindPicker'
 import { RecipientField } from './RecipientField'
 import { instantIntro } from '../intro'
 import { useStore, type ComposeAttachment, type ComposeState } from '../store'
+import { toast } from '../toasts'
 import { composeDirty, type ComposeSnapshot } from '../composePlace'
 import type { Snippet, WriteAction } from '../../../electron/preload'
 
@@ -56,10 +57,13 @@ const TOOLS = [
   { cmd: 'insertOrderedList', icon: ListOrdered, title: 'Numbered list' }
 ] as const
 
+/** Tells one send's hidden compose from any opened after it. */
+let sendSeq = 0
+
 export function Compose({ compose, me, cancelOnReplyDefault, onClose, onSent, inline = false }: Props) {
   const updateCompose = useStore((s) => s.updateCompose)
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(compose.sendError ?? null)
   const [laterOpen, setLaterOpen] = useState(false)
   const [reminding, setReminding] = useState(false)
   const [linking, setLinking] = useState(false)
@@ -379,13 +383,26 @@ export function Compose({ compose, me, cancelOnReplyDefault, onClose, onSent, in
       sendingRef.current = true
       setSending(true)
       setError(null)
+      // Sanitise on send, not just on paste: contenteditable emits raw
+      // newlines that HTML would collapse, and this is the last point where
+      // outbound markup can still be corrected. The signature/quote markers
+      // stay so a reopened draft still scopes Write with AI; main strips
+      // them from what actually goes out.
+      const html = editorRef.current?.innerHTML ?? compose.body
+      const body = cleanPastedHtml(html, { keepMarkers: true, keepColors: true })
+      // The card leaves now, not when main answers: main can be busy syncing,
+      // and until then ⌘K and the list keys would still be compose's. The
+      // store keeps the body, so a failed send brings the card back whole.
+      const token = ++sendSeq
+      updateCompose({ body: html, sending: token, sendError: null })
+      const mine = (): boolean => useStore.getState().compose?.sending === token
+      const fail = (message: string): void => {
+        setError(message)
+        if (mine()) updateCompose({ sending: undefined, sendError: message })
+        // Another compose took the screen meanwhile; this one is in Drafts.
+        else toast.error('Could not send', { detail: `${compose.subject || '(no subject)'}: ${message}. It is in Drafts.` })
+      }
       try {
-        // Sanitise on send, not just on paste: contenteditable emits raw
-        // newlines that HTML would collapse, and this is the last point where
-        // outbound markup can still be corrected. The signature/quote markers
-        // stay so a reopened draft still scopes Write with AI; main strips
-        // them from what actually goes out.
-        const body = cleanPastedHtml(editorRef.current?.innerHTML ?? compose.body, { keepMarkers: true, keepColors: true })
         const saved = await window.api.saveDraft({
           draftId: compose.draftId,
           to: compose.to,
@@ -398,11 +415,8 @@ export function Compose({ compose, me, cancelOnReplyDefault, onClose, onSent, in
           attachments: compose.attachments,
           accountId: compose.accountId
         })
-        if (!saved.ok) {
-          setError(saved.error)
-          return
-        }
-        updateCompose({ draftId: saved.draftId })
+        if (!saved.ok) return fail(saved.error)
+        if (mine()) updateCompose({ draftId: saved.draftId })
         const queued = await window.api.queueSend({
           draftId: saved.draftId,
           to: compose.to,
@@ -418,10 +432,7 @@ export function Compose({ compose, me, cancelOnReplyDefault, onClose, onSent, in
           accountId: compose.accountId,
           cancelOnReply: !!opts.cancelOnReply
         })
-        if (!queued.ok) {
-          setError(queued.error)
-          return
-        }
+        if (!queued.ok) return fail(queued.error)
         onSent(
           queued.outboxId,
           compose.subject || '(no subject)',
@@ -429,7 +440,10 @@ export function Compose({ compose, me, cancelOnReplyDefault, onClose, onSent, in
           sendAt === null,
           opts.done ? compose.sourceMessageId : null
         )
-        onClose()
+        // Only the compose this send hid: a new one may be open by now.
+        if (mine()) onClose()
+      } catch (e) {
+        fail((e as Error)?.message ?? String(e))
       } finally {
         sendingRef.current = false
         setSending(false)

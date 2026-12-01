@@ -14,6 +14,17 @@ import type { ThreadInsights } from '../src/core/ai/insights.js'
 import type { AskSource } from '../src/core/ai/ask.js'
 import type { AiLabel } from '../src/core/store/aiLabels.js'
 
+/** A keydown as main's before-input-event saw it. */
+export interface FrameKey {
+  key: string
+  code: string
+  shift: boolean
+  control: boolean
+  alt: boolean
+  meta: boolean
+  repeat: boolean
+}
+
 export interface ScheduledSend {
   id: number
   to_addrs: string
@@ -556,6 +567,12 @@ const api = {
     return () => ipcRenderer.off('mail:new', h)
   },
   /** A just-sent message landed in the local Sent folder. */
+  /** Every keydown in the window, from main (see `replayFrameKey`). */
+  onFrameKey: (cb: (k: FrameKey) => void): (() => void) => {
+    const h = (_e: unknown, k: FrameKey): void => cb(k)
+    ipcRenderer.on('keys:frame', h)
+    return () => ipcRenderer.off('keys:frame', h)
+  },
   onSentStored: (cb: () => void): (() => void) => {
     const h = (): void => cb()
     ipcRenderer.on('mail:sent-stored', h)

@@ -3,6 +3,7 @@ import { useHeight } from './hooks/useHeight'
 import type { AccountSummary, Attachment, ScheduledSend, Split } from '../../electron/preload'
 import type { MessageListRow } from '../core/store/types'
 import {
+  composeOpen,
   emptyCompose,
   REMINDERS_VIEW_ID,
   SEARCH_VIEW_ID,
@@ -68,6 +69,7 @@ import { replyRecipients } from './intro'
 import { applyTheme, isTheme, type Theme } from './theme'
 import { syncBar, trackSync, type SyncCounts } from './syncBar'
 import { composeInline as isInlineCompose } from './composePlace'
+import { replayFrameKey } from './frameKeys'
 import type { SwitchTarget } from './accountSwitch'
 import { sendAtLabel } from './when'
 import { LocalReads } from './localRead'
@@ -664,6 +666,10 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
       action: { label: 'Retry', run: () => void backgroundSync() }
     })
   }, [syncError, backgroundSync])
+
+  // Keys typed after clicking into a message body (a sandboxed frame) reach
+  // the app through main; see replayFrameKey.
+  useEffect(() => window.api.onFrameKey?.((k) => void replayFrameKey(k)), [])
 
   useEffect(() => {
     const SYNC_INTERVAL = 60_000
@@ -1562,7 +1568,7 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
 
   // Tasks counts as 'modal': it replaces the mail pane, and list keys (e, !,
   // ⌘A, Tab, …) would otherwise act on the hidden mail list.
-  const surface = { compose: !!compose, tasksOpen, openThread: !!openThread, searchOpen: activeFolderId === SEARCH_VIEW_ID }
+  const surface = { compose: composeOpen(compose), tasksOpen, openThread: !!openThread, searchOpen: activeFolderId === SEARCH_VIEW_ID }
   const previewOpen = usePreview((s) => s.list.length > 0)
   const mode: Mode = appMode({
     ...surface,
@@ -1577,11 +1583,11 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
         // Checks compose itself, not the mode: a modal over compose (⌘, or ⌘.)
         // reads as 'modal', and ⌘K must still do nothing while composing.
         'palette.open': () => {
-          if (!useStore.getState().compose) openPalette()
+          if (!composeOpen(useStore.getState().compose)) openPalette()
         },
         // Same rule as ⌘K: nothing opens over compose.
         'ai.ask': () => {
-          if (!useStore.getState().compose) openPalette(true)
+          if (!composeOpen(useStore.getState().compose)) openPalette(true)
         },
         'compose.new': startCompose,
         'settings.open': () => setSettingsOpen(true),
@@ -1964,7 +1970,8 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
   // A reply or forward to the open thread is written at its end (Scape); a new
   // message, or one whose thread is no longer open, gets the compose page.
   const composeInline = isInlineCompose(compose, openThread, tasksOpen)
-  const composer = compose ? (
+  // A compose being sent has left the screen (`sending`); it returns on failure.
+  const composer = composeOpen(compose) ? (
     <Compose
       compose={compose}
       inline={composeInline}
@@ -2042,7 +2049,7 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
         onCompose={() => {
           setSettingsOpen(false)
           // A message already being written is never replaced; jump to it.
-          if (useStore.getState().compose) {
+          if (composeOpen(useStore.getState().compose)) {
             document.querySelector<HTMLElement>('.compose-body')?.focus()
             return
           }
@@ -2094,7 +2101,7 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
             <SyncProgress {...bar} />
           </div>
         )}
-        {compose && !composeInline ? (
+        {composeOpen(compose) && !composeInline ? (
           composer
         ) : tasksOpen ? (
           <Tasks onChange={refreshTaskCount} onClose={() => setTasksOpen(false)} />
