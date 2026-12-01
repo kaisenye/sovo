@@ -1,14 +1,16 @@
 import { getDb } from './db.js'
 import { LIST_COLS } from './repo.js'
 import type { MessageListRow } from './types.js'
+import { addressTextSql } from './addressText.js'
 
 const TEXT_FIELDS = new Set(['from', 'to', 'subject', 'cc', 'body'])
 
 /** Column each text operator matches against, LIKE'd on the messages table. */
 const TEXT_COLS: Record<string, string> = {
   from: "COALESCE(m.from_addr,'') || ' ' || COALESCE(m.from_name,'')",
-  to: "COALESCE(m.to_addrs,'')",
-  cc: "COALESCE(m.cc_addrs,'')",
+  // Names and addresses out of the JSON: `to:name` must not match its key.
+  to: addressTextSql('m.to_addrs'),
+  cc: addressTextSql('m.cc_addrs'),
   subject: "COALESCE(m.subject,'')",
   body: "COALESCE(m.body_text,'')"
 }
@@ -170,8 +172,34 @@ function operatorPred(field: string, value: string, ctx: QueryContext): Pred | n
   return null
 }
 
+const HAN = /\p{Script=Han}/u
+
+/**
+ * Chinese has no spaces, and the word index keeps each run of Han characters
+ * as one token, so `询价` inside `关于询价单的回复` would never match. A word
+ * with Han in it matches as a substring instead: through the trigram index
+ * when it is 3 characters or more, else by a scan (~70 ms on 8,500 messages).
+ * Recipients are not in the trigram index, so they are scanned either way.
+ */
+function hanPred(text: string): Pred | null {
+  const t = text.trim()
+  if (!t) return null
+  const like = likeParam(t)
+  const rcpt = "lower(COALESCE(m.to_addrs,'') || ' ' || COALESCE(m.cc_addrs,'')) LIKE ? ESCAPE '\\'"
+  if ([...t].length >= 3)
+    return {
+      sql: `(m.id IN (SELECT rowid FROM messages_trgm WHERE messages_trgm MATCH ?) OR ${rcpt})`,
+      params: [`"${t.replace(/"/g, '""')}"`, like]
+    }
+  return {
+    sql: `(lower(COALESCE(m.subject,'') || ' ' || COALESCE(m.from_name,'') || ' ' || COALESCE(m.body_text,'')) LIKE ? ESCAPE '\\' OR ${rcpt})`,
+    params: [like, like]
+  }
+}
+
 function atomPred(a: Atom): Pred | null {
   if (a.kind === 'pred') return a.pred
+  if ((a.kind === 'term' || a.kind === 'phrase') && HAN.test(a.text)) return hanPred(a.text)
   if (a.kind === 'term') {
     const fts = toFtsQuery(a.text)
     return fts ? { sql: FTS_IN, params: [fts] } : null
@@ -240,7 +268,11 @@ export function parseQuery(input: string, ctx: QueryContext = 'search'): Parsed 
 
   const out: Parsed = { terms: [], phrases: [], predicates: [] }
   for (const a of atoms) {
-    if (a.kind === 'term') out.terms.push(a.text)
+    // Han words are substring predicates (hanPred), not word-index terms.
+    if ((a.kind === 'term' || a.kind === 'phrase') && HAN.test(a.text)) {
+      const p = atomPred(a)
+      if (p) out.predicates.push(p)
+    } else if (a.kind === 'term') out.terms.push(a.text)
     else if (a.kind === 'phrase') out.phrases.push(a.text)
     else {
       const p = atomPred(a)
@@ -257,19 +289,24 @@ export function ftsQueryOf(p: Pick<Parsed, 'terms' | 'phrases'>): string {
 
 /**
  * FTS5 treats punctuation as syntax, so raw user input throws on typing
- * things like "re:" or "a@b.com". Quote each token and prefix-match the last.
+ * things like "re:" or "a@b.com". Each typed word becomes a quoted phrase of
+ * its parts, so "jane.doe@acme.com" matches that address and not those four
+ * words strewn across the mail; the last word prefix-matches as you type.
  */
 export function toFtsQuery(input: string): string {
-  const tokens = input.match(/[\p{L}\p{N}]+/gu)
-  if (!tokens?.length) return ''
-  return tokens.map((t, i) => `"${t}"${i === tokens.length - 1 ? '*' : ''}`).join(' ')
+  const words = input
+    .split(/\s+/)
+    .map((w) => w.match(/[\p{L}\p{N}]+/gu)?.join(' '))
+    .filter((w): w is string => !!w)
+  return words.map((w, i) => `"${w}"${i === words.length - 1 ? '*' : ''}`).join(' ')
 }
 
 /**
- * Column weights for bm25: a hit in the subject or sender means far more than
- * one buried in a long body. Lower bm25 score = better match.
+ * Column weights for bm25, in messages_fts order (subject, from_name,
+ * from_addr, body_text, recipients): a hit in the subject or sender means far
+ * more than one buried in a long body. Lower bm25 score = better match.
  */
-const BM25_WEIGHTS = '10.0, 6.0, 6.0, 1.0'
+export const BM25_WEIGHTS = '10.0, 6.0, 6.0, 1.0, 4.0'
 
 /**
  * Recency tie-breaker. Pure relevance surfaces two-year-old mail above this

@@ -3,6 +3,7 @@ import type { Database } from 'better-sqlite3'
 // runtime readFileSync of schema.sql cannot resolve in a packaged app.
 import schemaSql from './schema.sql?raw'
 import { assignRoles } from './folderRoles.js'
+import { recipientsTextSql } from './addressText.js'
 
 type Migration = (db: Database) => void
 
@@ -516,7 +517,45 @@ CREATE TABLE gmail_label_colors (
   // v24: labels the user picked (L on any inbox). A manual verdict is the
   // user's: the classifier and the labels job never overwrite it, turning the
   // classifier off keeps it, and the thread's own labels follow it too.
-  (db) => db.exec(`ALTER TABLE ai_classifications ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;`)
+  (db) => db.exec(`ALTER TABLE ai_classifications ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;`),
+  // v25: search finds mail by who it went to. messages_fts gains a
+  // `recipients` column (To and Cc names and addresses, out of the JSON) and
+  // becomes contentless_delete: it keeps no copy of the text, and a row leaves
+  // by rowid, so no trigger has to repeat the text it indexed. Both indexes
+  // now refresh only when an indexed column changes, not on every flag write.
+  (db) => {
+    const cols = 'subject, from_name, from_addr, body_text, recipients'
+    const values = (r: string): string =>
+      `${r}.id, ${r}.subject, ${r}.from_name, ${r}.from_addr, ${r}.body_text, ${recipientsTextSql(r)}`
+    db.exec(`
+DROP TRIGGER IF EXISTS messages_fts_ai;
+DROP TRIGGER IF EXISTS messages_fts_ad;
+DROP TRIGGER IF EXISTS messages_fts_au;
+DROP TABLE IF EXISTS messages_fts;
+
+CREATE VIRTUAL TABLE messages_fts USING fts5(${cols}, content='', contentless_delete=1);
+INSERT INTO messages_fts (rowid, ${cols}) SELECT ${values('m')} FROM messages m;
+
+CREATE TRIGGER messages_fts_ai AFTER INSERT ON messages BEGIN
+  INSERT INTO messages_fts (rowid, ${cols}) VALUES (${values('new')});
+END;
+CREATE TRIGGER messages_fts_ad AFTER DELETE ON messages BEGIN
+  DELETE FROM messages_fts WHERE rowid = old.id;
+END;
+CREATE TRIGGER messages_fts_au AFTER UPDATE OF subject, from_name, from_addr, body_text, to_addrs, cc_addrs ON messages BEGIN
+  DELETE FROM messages_fts WHERE rowid = old.id;
+  INSERT INTO messages_fts (rowid, ${cols}) VALUES (${values('new')});
+END;
+
+DROP TRIGGER IF EXISTS messages_trgm_au;
+CREATE TRIGGER messages_trgm_au AFTER UPDATE OF subject, from_name, from_addr, body_text ON messages BEGIN
+  INSERT INTO messages_trgm (messages_trgm, rowid, subject, from_name, from_addr, body_text)
+  VALUES ('delete', old.id, old.subject, old.from_name, old.from_addr, old.body_text);
+  INSERT INTO messages_trgm (rowid, subject, from_name, from_addr, body_text)
+  VALUES (new.id, new.subject, new.from_name, new.from_addr, new.body_text);
+END;
+`)
+  }
 ]
 
 /** `target` stops early — tests use it to stage data at an older version. */

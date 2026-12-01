@@ -4,7 +4,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { closeDb, getDb, initDb } from './db.js'
 import { upsertMessage } from './repo.js'
-import { searchMessages } from './search.js'
+import { listWhere, searchMessages } from './search.js'
 
 let uid = 0
 
@@ -21,7 +21,16 @@ beforeEach(() => {
   ).run()
 })
 
-function add(o: { subject: string; body?: string; from?: string; folder?: number; account?: number; date?: number }): number {
+function add(o: {
+  subject: string
+  body?: string
+  from?: string
+  to?: string
+  cc?: string
+  folder?: number
+  account?: number
+  date?: number
+}): number {
   uid++
   return upsertMessage({
     account_id: o.account ?? 1,
@@ -32,8 +41,8 @@ function add(o: { subject: string; body?: string; from?: string; folder?: number
     in_reply_to: null,
     from_addr: o.from ?? 'x@z.test',
     from_name: null,
-    to_addrs: '[]',
-    cc_addrs: '[]',
+    to_addrs: o.to ?? '[]',
+    cc_addrs: o.cc ?? '[]',
     subject: o.subject,
     date: o.date ?? uid * 1000,
     snippet: null,
@@ -109,5 +118,75 @@ describe('search operators', () => {
     const mine = add({ subject: 'budget' })
     add({ subject: 'budget', account: 2, folder: 4 })
     expect(ids('budget OR nothing')).toEqual([mine])
+  })
+})
+
+const to = (...addrs: [string, string | null][]) => JSON.stringify(addrs.map(([address, name]) => ({ address, name })))
+
+describe('searching by address', () => {
+  it('finds mail by who it went to: an address, its domain or a name, in To or Cc', () => {
+    const sent = add({ subject: 'Pricing', from: 'me@x.test', to: to(['bob.smith@globex.io', 'Bob Smith']) })
+    const cc = add({ subject: 'Kickoff', from: 'ann@z.test', cc: to(['carol@globex.io', 'Carol']) })
+    add({ subject: 'Unrelated', from: 'dan@z.test', to: to(['me@x.test', null]) })
+    expect(ids('bob.smith@globex.io')).toEqual([sent])
+    expect(ids('Bob')).toEqual([sent])
+    expect(ids('globex.io')).toEqual([sent, cc])
+    expect(ids('carol@globex.io')).toEqual([cc])
+    expect(ids('to:bob')).toEqual([sent])
+    expect(ids('cc:carol')).toEqual([cc])
+  })
+
+  it('matches an address whole, not its parts scattered through the mail', () => {
+    const a = add({ subject: 'Quote', from: 'ann@z.test' })
+    add({ subject: 'z test', body: 'ann said hi' })
+    expect(ids('ann@z.test')).toEqual([a])
+    // Still prefix-matches the address being typed.
+    expect(ids('ann@z.te')).toEqual([a])
+  })
+
+  it('does not match the JSON keys of the address columns', () => {
+    add({ subject: 'Hello', to: to(['bob@globex.io', 'Bob']) })
+    expect(ids('name')).toEqual([])
+    expect(ids('address')).toEqual([])
+    expect(ids('to:name')).toEqual([])
+  })
+
+  it('keeps the index right through flag, subject and recipient changes', () => {
+    const id = add({ subject: 'Pricing', to: to(['bob@globex.io', 'Bob']) })
+    const db = getDb()
+    db.prepare(`UPDATE messages SET flags = '["\\Seen"]' WHERE id = ?`).run(id)
+    expect(ids('pricing')).toEqual([id])
+    db.prepare("UPDATE messages SET subject = 'Renamed', to_addrs = ? WHERE id = ?").run(to(['eve@initech.io', 'Eve']), id)
+    expect(ids('pricing')).toEqual([])
+    expect(ids('bob')).toEqual([])
+    expect(ids('renamed eve')).toEqual([id])
+    db.exec("INSERT INTO messages_fts (messages_fts) VALUES ('integrity-check')")
+  })
+})
+
+describe('searching Chinese', () => {
+  it('finds a word inside a run of Han characters, short or long', () => {
+    const a = add({ subject: '关于刀柄询价单的回复', body: '请查收附件中的报价' })
+    add({ subject: '会议纪要' })
+    expect(ids('询价')).toEqual([a])
+    expect(ids('询价单')).toEqual([a])
+    expect(ids('报价')).toEqual([a])
+    expect(ids('刀柄 报价')).toEqual([a])
+    expect(ids('采购')).toEqual([])
+  })
+
+  it('finds a Chinese recipient name, mixes with English words and operators, and negates', () => {
+    const a = add({ subject: 'HIPPSC 报价', from: 'li@hippsc.cn', to: to(['wang@client.cn', '王经理']) })
+    const b = add({ subject: '报价 draft', from: 'zhou@z.cn' })
+    expect(ids('经理')).toEqual([a])
+    expect(ids('报价 hippsc')).toEqual([a])
+    expect(ids('报价 from:zhou')).toEqual([b])
+    expect(ids('报价 -经理')).toEqual([b])
+  })
+
+  it('filters a list by a Chinese word', () => {
+    const w = listWhere('询价')
+    expect(w.sql).toContain('LIKE')
+    expect(w.params).toEqual(['%询价%', '%询价%'])
   })
 })

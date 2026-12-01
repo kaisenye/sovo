@@ -2,6 +2,7 @@ import type { Ai } from '../services/ai/service.js'
 import { localDay } from '../services/ai/service.js'
 import { AiError, type AiRequest } from '../services/ai/types.js'
 import { getDb } from '../store/db.js'
+import { BM25_WEIGHTS } from '../store/search.js'
 import { refreshListRows } from '../store/listRows.js'
 import { asData, MAIL_IS_DATA, messageText, NO_EM_DASH, noEmDash, who } from './mailText.js'
 
@@ -138,7 +139,7 @@ function keywordHits(accountIds: number[], plan: AskPlan, limit: number): Hit[] 
       `SELECT ${HIT_COLS}
          FROM messages_fts JOIN messages m ON m.id = messages_fts.rowid
         WHERE messages_fts MATCH ? AND m.folder_id IS NOT NULL AND ${inAccounts} ${since}
-        ORDER BY bm25(messages_fts, 10.0, 6.0, 6.0, 1.0)
+        ORDER BY bm25(messages_fts, ${BM25_WEIGHTS})
         LIMIT ?`
     )
     .all(terms.map((t) => `"${t}"*`).join(' OR '), ...accountIds, ...window, limit) as Hit[]

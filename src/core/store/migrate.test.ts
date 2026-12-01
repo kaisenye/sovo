@@ -177,3 +177,25 @@ describe('migration v21 (AI)', () => {
     db.close()
   })
 })
+
+describe('migration v25 (recipients in search)', () => {
+  it('indexes the To and Cc of mail stored before it', () => {
+    const db = new Database(join(mkdtempSync(join(tmpdir(), 'migrate-')), 't.db'))
+    db.pragma('foreign_keys = ON')
+    migrate(db, 24)
+    db.prepare("INSERT INTO accounts (id,email) VALUES (1,'me@x.test')").run()
+    db.prepare("INSERT INTO folders (id,account_id,path,role) VALUES (1,1,'Sent','sent')").run()
+    db.prepare(
+      `INSERT INTO messages (account_id, folder_id, uid, message_id, from_addr, to_addrs, cc_addrs, subject)
+       VALUES (1, 1, 1, '<a@t>', 'me@x.test', '[{"address":"bob@globex.test","name":"Bob"}]', 'not json', 'Pricing')`
+    ).run()
+    expect(migrate(db)).toBeGreaterThanOrEqual(25)
+    const hits = (q: string) =>
+      (db.prepare('SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?').all(q) as { rowid: number }[]).length
+    expect(hits('"bob globex test"')).toBe(1)
+    expect(hits('pricing')).toBe(1)
+    db.prepare('DELETE FROM messages').run()
+    expect(hits('pricing')).toBe(0)
+    db.exec("INSERT INTO messages_fts (messages_fts) VALUES ('integrity-check')")
+  })
+})
