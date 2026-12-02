@@ -307,6 +307,21 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
       action: { label: reauthBusy ? 'Waiting for browser…' : 'Sign in', run: () => void reauth() }
     })
   }, [reauthEmail, reauthBusy, reauth])
+  // An update downloaded in the background (packaged app only): stays until
+  // the restart. Not taken now, it installs at the next quit anyway.
+  useEffect(() => {
+    const offer = (version: string | null): void => {
+      if (!version) return
+      toast.info(`Sovo ${version} is ready`, {
+        key: 'update',
+        detail: 'Restart to update.',
+        duration: null,
+        action: { label: 'Restart', run: () => window.api.installUpdate() }
+      })
+    }
+    void window.api.updateReady().then(offer)
+    return window.api.onUpdateReady(offer)
+  }, [])
   /**
    * Root remounts App with a fresh store for the new account: folders, rows,
    * counts, unread and any open thread all belong to the old one, and a new
@@ -1933,6 +1948,7 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
       <>
         <div className="titlebar-drag" />
         <Onboarding onConnected={() => window.location.reload()} />
+        <Toaster />
       </>
     )
   }

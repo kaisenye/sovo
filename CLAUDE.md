@@ -123,6 +123,26 @@ pnpm typecheck
 
 `.env.local` at repo root (see `.env.example`); `SOVO_ENV_FILE` points a dev build at another one (dev-only). Legacy `SUPERMAIL_*` and `ROMO_*` keys still work. OAuth client ids (`MAIN_VITE_GOOGLE_CLIENT_ID`, `MAIN_VITE_GOOGLE_CLIENT_SECRET`, `MAIN_VITE_MS_CLIENT_ID`) are baked into the main bundle at build time by electron-vite; restart `pnpm dev` after changing them.
 
+## Packaging and releases
+
+- electron-builder (`electron-builder.yml`): mac dmg (first install) + zip (what the updater downloads), arm64 and x64. `pnpm dist:mac` builds into `release/` and publishes nothing; `pnpm dist:dir` builds only the .app.
+- `productName: "Sovo"` lives in `package.json` because Electron reads the app name from there: it picks the userData folder (`~/Library/Application Support/Sovo`) and the safeStorage keychain item (`Sovo Safe Storage`), both shared with `pnpm dev`. Without it the packaged app is `sovo` and cannot decrypt the vault.
+- `npmRebuild: false`: better-sqlite3 is Node-API and its prebuilds load in Electron as-is.
+- Auto-update (`electron/updater.ts`, electron-updater): packaged only. Checks 15 s after launch and every 4 h, downloads in the background, then main sends `update:ready` and App shows a sticky toast with Restart (`installUpdate` → `quitAndInstall`). Not taken, it installs at the next quit. The feed is GitHub Releases on `kaisenye/sovo` (public, so no token in the app); drafts are invisible to it.
+- macOS only installs an update signed by the same identity as the running app (Squirrel.Mac checks the designated requirement). An ad-hoc build checks and downloads but never installs.
+- Signing: a self-signed `Sovo Self-Signed` code-signing certificate in this Mac's login keychain (trusted for code signing only, valid to 2036; `mac.identity`). No Apple Developer account, so no notarization: a fresh download from Releases is blocked by Gatekeeper the first time (macOS 15+: System Settings → Privacy & Security → Open Anyway; older macOS: right-click → Open); updates are not, and `hardenedRuntime` stays off (library validation needs a Team ID). Releases can only be built on a Mac holding that key; a lost key or a move to Developer ID means every user reinstalls once by hand. The keychain prompt for `Sovo Safe Storage` is answered once (Always Allow) and holds across updates.
+- The installed app and `pnpm dev` share one data folder and one SQLite file. Don't run both at once.
+
+Release checklist:
+
+1. Bump `version` in `package.json` (the updater compares it with the feed's).
+2. `.env` / `.env.local` has the `MAIN_VITE_*` OAuth ids (they are baked in at build time).
+3. `pnpm typecheck && pnpm test`.
+4. `security find-identity -v -p codesigning` lists `Sovo Self-Signed`.
+5. `GH_TOKEN=$(gh auth token --user kaisenye) pnpm release`: builds and uploads dmg, zip, blockmaps and `latest-mac.yml` to a draft release `v<version>`.
+6. Install the dmg from the draft on this Mac and check it launches and reads mail.
+7. Publish the draft on GitHub. Running copies pick it up within 4 h (or on next launch).
+
 ## Roadmap
 
 | Phase | Status | Scope |

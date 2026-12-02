@@ -1,5 +1,9 @@
 appId: xyz.sovomail.app
-productName: Sovo
+# productName is in package.json, not here: Electron reads the app's name from
+# there at runtime, and that name picks the userData folder
+# (~/Library/Application Support/Sovo) and the keychain item that safeStorage
+# keys the vault with ("Sovo Safe Storage", shared with dev). Without it the
+# app is "sovo" and cannot decrypt anything dev stored.
 copyright: Copyright © 2026 Kaisen Ye
 
 directories:
@@ -10,6 +14,10 @@ files:
   - out/**/*
   - package.json
 
+# better-sqlite3 is Node-API and ships prebuilds that load in Electron as-is.
+# A rebuild only fails (old node-gyp needs Python's removed distutils).
+npmRebuild: false
+
 # better-sqlite3 ships a .node binary; it cannot be loaded from inside an asar.
 asarUnpack:
   - '**/node_modules/better-sqlite3/**'
@@ -17,12 +25,21 @@ asarUnpack:
 mac:
   category: public.app-category.productivity
   icon: build/icon.icns
+  # dmg for the first install; zip is what the auto-updater downloads.
   target:
     - target: dmg
       arch: [arm64, x64]
-  # Mail lives behind the keychain and the network; the sandbox entitlements
-  # below are the minimum that still allows both.
-  hardenedRuntime: true
+    - target: zip
+      arch: [arm64, x64]
+  # Signed with a self-signed certificate in the login keychain (no Apple
+  # Developer account yet). The updater only installs an update signed by the
+  # same certificate, so every release must be built on a Mac that has it.
+  # Moving to a Developer ID: set identity to it, hardenedRuntime back to true,
+  # add notarization; users then reinstall once by hand.
+  identity: Sovo Self-Signed
+  # Hardened runtime turns on library validation, which rejects Electron's
+  # frameworks under a certificate with no Apple Team ID. Developer ID only.
+  hardenedRuntime: false
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
@@ -42,9 +59,12 @@ linux:
   target:
     - AppImage
 
-# Nothing is published automatically; a release is an explicit act.
-publish: null
-
-# productName drives the userData directory name. It differs in case from the
-# dev value ("sovo"), which resolves to the same folder only because macOS
-# is case-insensitive — do not rely on that on Linux.
+# The auto-update feed (written into the app as app-update.yml). The repo is
+# public, so the app reads releases without a token. Only `pnpm release`
+# uploads, and into a draft: nothing ships until the draft is published on
+# GitHub. Every other script passes --publish never.
+publish:
+  provider: github
+  owner: kaisenye
+  repo: sovo
+  releaseType: draft

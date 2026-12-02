@@ -1,5 +1,6 @@
 {
   "name": "sovo",
+  "productName": "Sovo",
   "version": "0.1.0",
   "description": "Local-first, keyboard-driven desktop mail for people who live in their inbox",
   "main": "./out/main/index.js",
@@ -25,6 +26,7 @@
     "dist": "pnpm build && electron-builder --publish never",
     "dist:mac": "pnpm build && electron-builder --mac --publish never",
     "dist:dir": "pnpm build && electron-builder --dir --publish never",
+    "release": "pnpm build && electron-builder --mac --publish always",
     "test": "vitest run",
     "test:watch": "vitest",
     "ai:mock": "node --experimental-strip-types src/core/services/ai/mockServer.ts"
@@ -36,6 +38,7 @@
     "@tanstack/react-virtual": "^3.14.7",
     "better-sqlite3": "^13.0.1",
     "dompurify": "^3.4.12",
+    "electron-updater": "^6.8.11",
     "imapflow": "^1.4.8",
     "jsdom": "^25.0.1",
     "lucide-react": "^1.25.0",

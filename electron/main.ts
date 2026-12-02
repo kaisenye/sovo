@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, nativeTheme, powerMonitor, screen, shell } from 'electron'
+import electronUpdater from 'electron-updater'
 import { existsSync } from 'fs'
 import { join } from 'path'
 import { fileURLToPath } from 'url'
@@ -11,6 +12,7 @@ import { MIN_HEIGHT, MIN_WIDTH, readWindowState, restoreState, trackWindowState 
 import { startReminderWorker } from './reminderWorker.js'
 import { startHistoryWorker } from './historyWorker.js'
 import { startAiWorker } from './aiWorker.js'
+import { startUpdater } from './updater.js'
 import { queueClassifyBackfill } from '../src/core/ai/queue.js'
 import { initDb } from '../src/core/store/db.js'
 import { initAttachmentStore } from '../src/core/store/attachments.js'
@@ -294,6 +296,18 @@ app.whenReady().then(() => {
   ipcMain.on('net:online', () => reconnectAndSync('network back'))
   // ⌘W on the last tab: the renderer owns ⌘W (menu.ts), so it asks main.
   ipcMain.on('window:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close())
+  // Packaged only: check, download in the background, ask the renderer to
+  // offer a restart (updater.ts). The window may open after the download, so
+  // it also asks for the state.
+  const updates = startUpdater({
+    updater: electronUpdater.autoUpdater,
+    isPackaged: app.isPackaged,
+    notify: (version) => {
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:ready', version)
+    }
+  })
+  ipcMain.handle('update:status', () => updates.ready())
+  ipcMain.on('update:install', () => updates.install())
   createWindow()
 
   app.on('activate', () => {

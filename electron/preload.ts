@@ -239,6 +239,14 @@ const api = {
     expectedEmail?: string
   ): Promise<{ ok: true; accountId: number; email: string } | { ok: false; error: string }> =>
     ipcRenderer.invoke('account:oauth', provider, expectedEmail),
+  /** The version downloaded and waiting for a restart, or null. */
+  updateReady: (): Promise<string | null> => ipcRenderer.invoke('update:status'),
+  onUpdateReady: (fn: (version: string) => void): (() => void) => {
+    const h = (_e: unknown, version: string) => fn(version)
+    ipcRenderer.on('update:ready', h)
+    return () => ipcRenderer.removeListener('update:ready', h)
+  },
+  installUpdate: (): void => ipcRenderer.send('update:install'),
   onReauthNeeded: (fn: (email: string) => void): (() => void) => {
     const h = (_e: unknown, email: string) => fn(email)
     ipcRenderer.on('account:reauth', h)
