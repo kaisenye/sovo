@@ -1,7 +1,7 @@
 {
   "name": "sovo",
   "productName": "Sovo",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local-first, keyboard-driven desktop mail for people who live in their inbox",
   "main": "./out/main/index.js",
   "private": true,
