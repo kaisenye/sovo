@@ -9,6 +9,7 @@ import { TriageSettings } from './TriageSettings'
 import { ShortcutSettings } from './ShortcutSettings'
 import { SnippetSettings } from './SnippetSettings'
 import { AiSettings } from './AiSettings'
+import { ConfirmDialog } from './ConfirmDialog'
 import type { Theme } from '../theme'
 import type { AccountSummary } from '../../../electron/preload'
 
@@ -16,6 +17,8 @@ interface Props {
   email: string | null
   accounts: AccountSummary[]
   onAddAccount: () => void
+  /** Signs out of the inbox and deletes its local data; resolves to an error, or null. */
+  onRemoveAccount: (accountId: number) => Promise<string | null>
   onShortcuts: () => void
   /** The shortcut sheet is open on top: its Esc comes first. */
   shortcutsOpen?: boolean
@@ -75,6 +78,7 @@ export function Settings({
   email,
   accounts,
   onAddAccount,
+  onRemoveAccount,
   onShortcuts,
   shortcutsOpen = false,
   activeAccountId,
@@ -252,7 +256,14 @@ export function Settings({
   }
 
   // Document capture, so the shortcut recorder (window capture) gets Esc first.
-  useEffect(() => (shortcutsOpen ? undefined : onDialogEscape(onClose)), [onClose, shortcutsOpen])
+  // The remove confirm handles its own Esc (cancel), so Settings stays open under it.
+  const [removing, setRemoving] = useState<AccountSummary | null>(null)
+  const [removeError, setRemoveError] = useState<string | null>(null)
+  const [removeBusy, setRemoveBusy] = useState(false)
+  useEffect(
+    () => (shortcutsOpen || removing ? undefined : onDialogEscape(onClose)),
+    [onClose, shortcutsOpen, removing]
+  )
 
   /** Blur flushes immediately rather than waiting out the debounce. */
   const save = (): void => {
@@ -352,9 +363,23 @@ export function Settings({
                       <div className="setting-label">{a.name ?? a.email}</div>
                       {a.name && <div className="setting-desc">{a.email}</div>}
                     </div>
+                    {a.accountId > 0 && (
+                      <button
+                        type="button"
+                        className="settings-remove"
+                        aria-label={`Remove ${a.email}`}
+                        onClick={() => {
+                          setRemoveError(null)
+                          setRemoving(a as AccountSummary)
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
+              {removeError && <p className="settings-error">{removeError}</p>}
 
               <div className="settings-group-head">
                 <h2>Appearance and shortcuts</h2>
@@ -556,6 +581,25 @@ export function Settings({
           )}
         </div>
       </main>
+      {removing && (
+        <ConfirmDialog
+          title={`Remove ${removing.email}?`}
+          body="Sovo signs out of this inbox and deletes its mail, attachments, drafts, scheduled sends and settings from this Mac. Nothing changes on the server: you can add it again and it syncs back."
+          confirmLabel="Remove inbox"
+          danger
+          busyLabel={removeBusy ? 'Removing…' : null}
+          onCancel={() => setRemoving(null)}
+          onConfirm={async () => {
+            // Main deletes thousands of rows in one go (seconds on a big inbox);
+            // the dialog waits, then the window reloads.
+            setRemoveBusy(true)
+            const err = await onRemoveAccount(removing.accountId)
+            setRemoveBusy(false)
+            setRemoving(null)
+            setRemoveError(err)
+          }}
+        />
+      )}
     </>
   )
 }

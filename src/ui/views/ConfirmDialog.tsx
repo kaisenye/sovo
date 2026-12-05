@@ -4,28 +4,35 @@ interface Props {
   title: string
   body: string
   confirmLabel: string
+  /** Destroys something: Cancel takes focus, so Enter is the safe answer. */
+  danger?: boolean
+  /** Shown on the confirm button while the action runs; both buttons wait. */
+  busyLabel?: string | null
   onConfirm: () => void
   onCancel: () => void
 }
 
 /** Enter confirms, Esc cancels. Used wherever an action reaches outside the mailbox. */
-export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ title, body, confirmLabel, danger = false, busyLabel = null, onConfirm, onCancel }: Props) {
+  const busy = busyLabel != null
   const okRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => okRef.current?.focus(), [])
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => (danger ? cancelRef : okRef).current?.focus(), [danger])
   return (
     <div
       className="preview-backdrop"
       role="alertdialog"
       aria-modal="true"
       aria-label={title}
+      aria-busy={busy}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel()
+        if (e.target === e.currentTarget && !busy) onCancel()
       }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault()
           e.stopPropagation()
-          onCancel()
+          if (!busy) onCancel()
         }
       }}
     >
@@ -33,10 +40,10 @@ export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onCancel }
         <div className="picker-title">{title}</div>
         <p className="settings-note">{body}</p>
         <div className="settings-themes">
-          <button ref={okRef} type="button" data-on="true" onClick={onConfirm}>
-            {confirmLabel}
+          <button ref={okRef} type="button" data-on="true" data-danger={danger || undefined} disabled={busy} onClick={onConfirm}>
+            {busy ? busyLabel : confirmLabel}
           </button>
-          <button type="button" onClick={onCancel}>
+          <button ref={cancelRef} type="button" disabled={busy} onClick={onCancel}>
             Cancel
           </button>
         </div>

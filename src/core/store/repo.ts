@@ -32,9 +32,47 @@ export function listAccounts(): Account[] {
   return getDb().prepare('SELECT * FROM accounts ORDER BY id').all() as Account[]
 }
 
-/** Folders and messages go with it via ON DELETE CASCADE. */
-export function deleteAccount(accountId: number): void {
-  getDb().prepare('DELETE FROM accounts WHERE id = ?').run(accountId)
+/**
+ * Everything the inbox left on this Mac: its rows (folders, messages, AI
+ * verdicts, outbox… go with it via ON DELETE CASCADE), its settings keys and
+ * its dirty-list marks. Account ids are reused, so a stale `account.<id>.*`
+ * would dress the next inbox in this one's name and photo. secure_delete
+ * zeroes the freed pages, the search indexes are merged and the checkpoint
+ * empties the WAL, so the mail is gone from the file too. Returns the ids of messages that had attachment
+ * files, for the caller to remove from disk.
+ */
+export function deleteAccount(accountId: number): number[] {
+  const db = getDb()
+  const withFiles = (
+    db
+      .prepare(
+        `SELECT DISTINCT a.message_id AS id FROM attachments a JOIN messages m ON m.id = a.message_id
+          WHERE m.account_id = ? AND a.storage_path IS NOT NULL`
+      )
+      .all(accountId) as { id: number }[]
+  ).map((r) => r.id)
+  const secure = db.pragma('secure_delete', { simple: true })
+  db.pragma('secure_delete = ON')
+  try {
+    db.transaction(() => {
+      db.prepare('DELETE FROM settings WHERE key LIKE ? OR key = ?').run(
+        `account.${accountId}.%`,
+        `signature:${accountId}`
+      )
+      db.prepare('DELETE FROM accounts WHERE id = ?').run(accountId)
+      // After the row: the cascade's message deletes mark their threads dirty.
+      db.prepare('DELETE FROM list_dirty WHERE account_id = ?').run(accountId)
+    })()
+    // A delete only tombstones FTS5 rows; the words stay in the index segments
+    // until a merge. optimize rewrites them without the gone mail.
+    for (const t of ['messages_fts', 'messages_trgm', 'tasks_fts']) {
+      db.prepare(`INSERT INTO ${t}(${t}) VALUES ('optimize')`).run()
+    }
+  } finally {
+    db.pragma(`secure_delete = ${secure ? 'ON' : 'OFF'}`)
+  }
+  db.pragma('wal_checkpoint(TRUNCATE)')
+  return withFiles
 }
 
 // ---- folders ----

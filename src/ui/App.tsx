@@ -2020,6 +2020,13 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
             setSettingsOpen(false)
             setAddingAccount(true)
           }}
+          onRemoveAccount={async (id) => {
+            const r = await window.api.accountRemove(id)
+            if (!r.ok) return r.error ?? 'Could not remove the inbox.'
+            // Tabs, lists and the open thread may belong to it: start the window over.
+            window.location.reload()
+            return null
+          }}
           onShortcuts={() => setShortcutsOpen(true)}
           shortcutsOpen={shortcutsOpen}
           activeAccountId={activeAccountId}

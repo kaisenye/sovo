@@ -1,7 +1,7 @@
 import { BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron'
 import { basename, extname } from 'path'
 import { copyFileSync, readFileSync, statSync } from 'fs'
-import { attachmentPath, signatureLogoPath } from '../src/core/store/attachments.js'
+import { attachmentPath, clearMessageAttachments, signatureLogoPath } from '../src/core/store/attachments.js'
 import { undoWindowMs } from '../src/core/triage/undoWindow.js'
 import { planMoves, type PlannedMove } from '../src/core/triage/movePlan.js'
 import { dropFiredReminders, type ReminderSnapshot } from '../src/core/triage/reminders.js'
@@ -99,6 +99,7 @@ import {
   listAccounts,
   removeAccount as removeAccountFromState,
   setActiveAccount,
+  setBootError,
   type LiveAccount
 } from './state.js'
 
@@ -440,10 +441,13 @@ export function registerIpc(): void {
     const row = storedAccounts().find((a) => a.id === accountId)
     if (!row) return { ok: false as const, error: 'no such account' }
     if (live) stopAccountWorkers(live.email)
-    forgetAccount(row)
-    // ON DELETE CASCADE clears folders and messages with the row.
-    deleteAccount(accountId)
+    // Out of the live set first, so no sync tick picks it up mid-wipe.
     removeAccountFromState(accountId)
+    forgetAccount(row)
+    // Its mail, settings and saved files leave this Mac; the server is untouched.
+    for (const id of deleteAccount(accountId)) clearMessageAttachments(id)
+    // The last one gone: the window reloads into onboarding, as on a first launch.
+    if (!storedAccounts().length) setBootError('no account connected')
     return { ok: true as const }
   })
 

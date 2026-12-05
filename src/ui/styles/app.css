@@ -3204,6 +3204,33 @@ div.compose-body[data-empty='true']::before {
   color: var(--accent);
 }
 
+/* A confirm that is running: both answers wait. */
+.settings-themes button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* A confirm that destroys something reads in the error colour, not the accent. */
+.settings-themes button[data-danger='true'] {
+  border-color: var(--flag);
+  color: var(--flag);
+}
+
+/* Per-inbox Remove, at the row's end: quiet until hovered. */
+.settings-remove {
+  flex: none;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.settings-remove:hover {
+  border-color: var(--flag);
+  color: var(--flag);
+}
+
 .settings-signature {
   min-height: 96px;
   padding: var(--space-3);
@@ -6686,8 +6713,10 @@ button.sidebar-account svg {
   color: var(--text-quaternary);
 }
 
-/* The fold slides to its real height (interpolate-size) and fades. */
-.sidebar-labels-yours {
+/* The fold slides to its real height (interpolate-size) and fades. Specific
+   enough to beat `.sidebar-nav .folder-list`: with overflow visible the shut
+   list's rows still spill out and the sidebar scrolls over empty space. */
+.sidebar-nav .sidebar-labels-yours {
   interpolate-size: allow-keywords;
   height: 0;
   overflow: hidden;
@@ -6697,7 +6726,7 @@ button.sidebar-account svg {
     opacity 200ms var(--ease-out);
 }
 
-.sidebar-labels-yours[data-open='true'] {
+.sidebar-nav .sidebar-labels-yours[data-open='true'] {
   height: auto;
   opacity: 1;
 }
