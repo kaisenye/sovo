@@ -225,8 +225,8 @@ export const COMMANDS: Command[] = [
 
   { id: 'msg.star', title: 'Star', group: 'Message', keys: [{ kind: 'key', key: 's', modes: LIST_THREAD }] },
   { id: 'msg.read', title: 'Toggle read / unread', group: 'Message', keys: [{ kind: 'key', key: 'u', modes: LIST_THREAD }] },
-  // The Mac key labelled "delete" reports as Backspace.
-  { id: 'msg.trash', title: 'Trash', group: 'Message', keys: [{ kind: 'key', key: 'Backspace', modes: LIST_THREAD }] },
+  // The Mac key labelled "delete" reports as Backspace; Delete is ⌦ (fn-delete).
+  { id: 'msg.trash', title: 'Trash', group: 'Message', keys: [{ kind: 'key', key: 'Backspace', modes: LIST_THREAD }, { kind: 'key', key: 'Delete', modes: LIST_THREAD }] },
   { id: 'msg.done', title: 'Done', group: 'Message', palette: true, keys: [{ kind: 'key', key: 'e', modes: LIST_THREAD }] },
   { id: 'msg.notDone', title: 'Not done (back to Inbox)', group: 'Message', palette: true, keys: [{ kind: 'key', key: 'E', modes: LIST_THREAD }] },
   { id: 'msg.spam', title: 'Mark as spam', group: 'Message', palette: true, keys: [{ kind: 'key', key: '!', modes: LIST_THREAD }] },
@@ -311,6 +311,7 @@ export type Handlers = Partial<Record<CommandId, Handler>>
 
 const NAMED: Record<string, string> = {
   Backspace: '⌫',
+  Delete: '⌦',
   Enter: '↵',
   Escape: 'Esc',
   ArrowUp: '↑',

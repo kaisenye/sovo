@@ -55,6 +55,21 @@ const ids = (q: string, account = 1) =>
     .map((r) => r.id)
     .sort((a, b) => a - b)
 
+describe('search order', () => {
+  it('lists hits newest first, however well an older one matches', () => {
+    const day = 86_400_000
+    const now = Date.now()
+    // Rare words score high: without other mail every relevance score is near zero.
+    for (let i = 0; i < 40; i++) add({ subject: `filler ${i}`, body: 'nothing here', date: now })
+    const subject = add({ subject: 'joe joe joe', from: 'joe@z.test', date: now - 21 * day })
+    const newest = add({ subject: 'Re: tools', body: 'thanks joe', date: now - day })
+    const middle = add({ subject: 'Fw: joe', date: now - 8 * day })
+    expect(searchMessages(1, 'joe').map((r) => r.id)).toEqual([newest, middle, subject])
+    // The cap keeps the newest, not the best scored.
+    expect(searchMessages(1, 'joe', 1).map((r) => r.id)).toEqual([newest])
+  })
+})
+
 describe('search operators', () => {
   it('ORs terms and operators, Gmail-style (OR binds tighter than AND)', () => {
     const a = add({ subject: 'invoice march', from: 'ann@z.test' })

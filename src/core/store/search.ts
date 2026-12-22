@@ -304,19 +304,10 @@ export function toFtsQuery(input: string): string {
 /**
  * Column weights for bm25, in messages_fts order (subject, from_name,
  * from_addr, body_text, recipients): a hit in the subject or sender means far
- * more than one buried in a long body. Lower bm25 score = better match.
+ * more than one buried in a long body. Lower bm25 score = better match. Only
+ * Ask AI ranks by it; search lists its hits newest first.
  */
 export const BM25_WEIGHTS = '10.0, 6.0, 6.0, 1.0, 4.0'
-
-/**
- * Recency tie-breaker. Pure relevance surfaces two-year-old mail above this
- * week's, which is almost never what you want in an inbox — but it must only
- * nudge, never override, or searching becomes "sort by date".
- */
-const RECENCY_SQL = `
-  (bm25(messages_fts, ${BM25_WEIGHTS})
-     - 2.0 * exp(-(strftime('%s','now') * 1000 - COALESCE(m.date, 0)) / 7776000000.0))
-`
 
 /** 3-grams of a term, which is what the trigram index actually stores. */
 function trigrams(s: string): string[] {
@@ -438,7 +429,7 @@ export function searchMessages(
     .prepare(
       `SELECT ${select} FROM ${from}
        WHERE ${where.join(' AND ')}
-       ORDER BY ${fts ? RECENCY_SQL : 'm.date DESC'} LIMIT ?`
+       ORDER BY m.date DESC, m.id DESC LIMIT ?`
     )
     .all(...params) as MessageListRow[]
 

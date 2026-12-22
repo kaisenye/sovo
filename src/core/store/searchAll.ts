@@ -1,9 +1,9 @@
 import type { MessageListRow } from './types.js'
 
 /**
- * Search results from each account, as one list. One account keeps its
- * relevance order; several are merged newest first, since bm25 scores from
- * separate queries do not compare.
+ * Search results from each account, as one list, newest first. Hits from one
+ * account keep the order they came in: by date already, or closest spelling
+ * first when only the typo fallback found anything.
  */
 export function mergeByDate(lists: MessageListRow[][], limit: number): MessageListRow[] {
   const nonEmpty = lists.filter((l) => l.length)

@@ -23,13 +23,17 @@ export function eventKey(e: { key: string; shiftKey: boolean }): string {
   return e.key
 }
 
-/** True when focus is in an editable field — typing must not trigger shortcuts. */
+/**
+ * True when focus is in an editable field — typing must not trigger shortcuts.
+ * A checkbox takes no text: ticking a row leaves focus on its box, and the
+ * keys must still act on the selection.
+ */
 export function isEditable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
   if (!el) return false
   const tag = el.tagName
   return (
-    tag === 'INPUT' ||
+    (tag === 'INPUT' && (el as HTMLInputElement).type !== 'checkbox') ||
     tag === 'TEXTAREA' ||
     tag === 'SELECT' ||
     el.isContentEditable

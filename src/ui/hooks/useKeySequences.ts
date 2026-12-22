@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isEditable } from './useHotkeys'
 
 /**
  * Two-key sequences (g then i). `sequences` maps first key -> second key ->
@@ -17,14 +18,7 @@ export function useKeySequences(
     }
     const onKey = (e: KeyboardEvent): void => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      const el = e.target as HTMLElement
-      if (
-        el.tagName === 'INPUT' ||
-        el.tagName === 'TEXTAREA' ||
-        el.tagName === 'SELECT' ||
-        el.isContentEditable
-      )
-        return
+      if (isEditable(e.target)) return
 
       if (first) {
         const run = sequences[first]?.[e.key]

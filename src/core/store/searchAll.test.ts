@@ -5,7 +5,7 @@ import { mergeByDate } from './searchAll.js'
 const row = (id: number, date: number, account_id = 1) => ({ id, date, account_id }) as MessageListRow
 
 describe('mergeByDate', () => {
-  it('keeps one account in its relevance order', () => {
+  it('keeps one account in the order it came in', () => {
     expect(mergeByDate([[row(1, 10), row(2, 30)], []], 5).map((r) => r.id)).toEqual([1, 2])
   })
   it('merges several accounts newest first, capped', () => {

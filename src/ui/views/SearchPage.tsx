@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Task } from '../../../electron/preload'
 import type { MessageListRow } from '../../core/store/types'
 import { formatDate, senderLabel } from '../format'
-import { restoreSearch, scopeStep, searchStatus, type SearchScope } from '../searchKeys'
+import { fullPages, restoreSearch, SEARCH_PAGE, scopeStep, searchStatus, type SearchScope } from '../searchKeys'
 import { useStore } from '../store'
 import { stepIndex } from '../threadNav'
 
@@ -47,6 +47,9 @@ export function SearchPage({ query, onQuery, hasGmail, onOpenMessage, onOpenTask
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const seq = useRef(0)
+  /** Rows on screen now, for answers that arrive after more were loaded. */
+  const shown = useRef(0)
+  shown.current = emails.length
   const setSearchCache = useStore((s) => s.setSearchCache)
 
   useEffect(() => inputRef.current?.focus(), [])
@@ -86,7 +89,7 @@ export function SearchPage({ query, onQuery, hasGmail, onOpenMessage, onOpenTask
         if (n === seq.current) setError((e as Error)?.message ?? String(e))
       }
       void Promise.allSettled([
-        window.api.searchAll(q, 100).then((r) => n === seq.current && setEmails(r), fail),
+        window.api.searchAll(q, SEARCH_PAGE).then((r) => n === seq.current && setEmails(r), fail),
         window.api.searchContacts(q, 20).then((r) => n === seq.current && setContacts(r), fail),
         window.api.searchTasks(q, 50).then((r) => n === seq.current && setTasks(r), fail)
       ]).then(() => n === seq.current && setLoading(false))
@@ -96,16 +99,43 @@ export function SearchPage({ query, onQuery, hasGmail, onOpenMessage, onOpenTask
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text])
 
+  // Hits come newest first, so the oldest are the ones a cap leaves out: near
+  // the end of a full page, ask for one page more.
+  const growing = useRef(false)
+  const loadMore = async (): Promise<void> => {
+    if (growing.current || scope !== 'emails' || !emails.length || emails.length % SEARCH_PAGE) return
+    growing.current = true
+    const n = seq.current
+    try {
+      const r = await window.api.searchAll(resultsFor, emails.length + SEARCH_PAGE)
+      if (n === seq.current && r.length > shown.current) setEmails(r)
+    } catch (e) {
+      if (n === seq.current) setError((e as Error).message)
+    } finally {
+      growing.current = false
+    }
+  }
+  useEffect(() => {
+    if (active >= emails.length - 20) void loadMore()
+    // Only a cursor move asks; loadMore is a fresh closure each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active])
+
   const runServer = async (): Promise<void> => {
+    // Slow: by the answer the query may be another, or more rows loaded.
+    const n = seq.current
+    const q = text.trim()
     setServer('Searching the server…')
-    const r = await window.api.searchServer(text.trim())
+    const r = await window.api.searchServer(q)
+    if (n !== seq.current) return
     if (!r.ok) return setServer(r.error)
     setServer(r.stored ? `Found ${r.stored} more on the server` : 'Nothing more on the server')
     if (r.stored) {
       try {
-        setEmails(await window.api.searchAll(text.trim(), 100))
+        const rows = await window.api.searchAll(q, fullPages(shown.current + r.stored))
+        if (n === seq.current) setEmails((cur) => (rows.length >= cur.length ? rows : cur))
       } catch (e) {
-        setError((e as Error).message)
+        if (n === seq.current) setError((e as Error).message)
       }
     }
   }
@@ -184,7 +214,14 @@ export function SearchPage({ query, onQuery, hasGmail, onOpenMessage, onOpenTask
           {status}
         </div>
       )}
-      <ul className="search-results" ref={listRef}>
+      <ul
+        className="search-results"
+        ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          if (el.scrollHeight - el.scrollTop - el.clientHeight < 600) void loadMore()
+        }}
+      >
         {scope === 'emails' &&
           emails.map((r, i) => (
             <li key={`${r.account_id}-${r.id}`} data-active={i === active} onClick={() => openAt(i)}>

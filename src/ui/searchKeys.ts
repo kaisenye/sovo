@@ -49,3 +49,11 @@ export function searchStatus(s: { query: string; loading: boolean; error: string
   if (s.count > 0) return null
   return s.loading ? 'Searching…' : `No results for “${q}”`
 }
+
+/** Emails the search page asks for at a time. */
+export const SEARCH_PAGE = 100
+
+/** The smallest whole number of pages that holds `n` emails. */
+export function fullPages(n: number): number {
+  return Math.max(1, Math.ceil(n / SEARCH_PAGE)) * SEARCH_PAGE
+}

@@ -53,7 +53,7 @@ export function ActionBar({
         <button type="button" onClick={onDone} title="Done (e)" aria-label="Done">
           Done
         </button>
-        <button type="button" onClick={onTrash} title="Trash (#)">
+        <button type="button" onClick={onTrash} title="Trash (⌫)">
           Trash
         </button>
         {count > 0 && (

@@ -70,7 +70,7 @@ export function CommandPalette({ open, startInAsk, actions, onClose, onOpenMessa
     let cancelled = false
     setSearching(true)
     const timer = setTimeout(() => {
-      void window.api.search(q, 40).then((rows) => {
+      void window.api.search(q, 100).then((rows) => {
         if (cancelled) return
         setResults(rows)
         setSearching(false)

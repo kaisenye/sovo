@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { restoreSearch, scopeStep, searchStatus, type SearchCache } from './searchKeys'
+import { fullPages, restoreSearch, scopeStep, searchStatus, type SearchCache } from './searchKeys'
 import { stepIndex } from './threadNav'
 import { buildChords, type Handlers } from './commands'
 
@@ -67,5 +67,11 @@ describe('search page state', () => {
     expect(stepIndex(0, 1, 0)).toBe(0)
     expect(stepIndex(2, 1, 3)).toBe(2)
     expect(stepIndex(0, -1, 3)).toBe(0)
+  })
+})
+
+describe('fullPages', () => {
+  it('rounds up to whole pages, never below one', () => {
+    expect([0, 1, 100, 101, 212].map(fullPages)).toEqual([100, 100, 100, 200, 300])
   })
 })
