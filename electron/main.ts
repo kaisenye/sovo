@@ -238,7 +238,7 @@ app.whenReady().then(() => {
   setDevDockIcon()
   boot()
   startAi()
-  installAppMenu()
+  installAppMenu(() => checkForUpdates())
   registerIpc()
   registerTriageIpc()
   registerPowerIpc()
@@ -302,11 +302,29 @@ app.whenReady().then(() => {
   const updates = startUpdater({
     updater: electronUpdater.autoUpdater,
     isPackaged: app.isPackaged,
-    notify: (version) => {
-      for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:ready', version)
+    version: app.getVersion(),
+    report: (status) => {
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:status', status)
     }
   })
-  ipcMain.handle('update:status', () => updates.ready())
+  // From the menu with every window closed: the check waits for the new window
+  // to listen, which it does as it asks for the state.
+  let checkOnOpen = false
+  const checkForUpdates = (): void => {
+    const win = BrowserWindow.getAllWindows()[0]
+    if (!win) {
+      checkOnOpen = true
+      return createWindow()
+    }
+    if (win.isMinimized()) win.restore()
+    win.show()
+    void updates.checkNow()
+  }
+  ipcMain.handle('update:current', () => {
+    if (checkOnOpen) void updates.checkNow()
+    checkOnOpen = false
+    return updates.status()
+  })
   ipcMain.on('update:install', () => updates.install())
   createWindow()
 

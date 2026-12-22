@@ -13,6 +13,7 @@ import type { WriteAction } from '../src/core/ai/write.js'
 import type { ThreadInsights } from '../src/core/ai/insights.js'
 import type { AskSource } from '../src/core/ai/ask.js'
 import type { AiLabel } from '../src/core/store/aiLabels.js'
+import type { UpdateStatus } from './updater.js'
 
 /** A keydown as main's before-input-event saw it. */
 export interface FrameKey {
@@ -239,12 +240,12 @@ const api = {
     expectedEmail?: string
   ): Promise<{ ok: true; accountId: number; email: string } | { ok: false; error: string }> =>
     ipcRenderer.invoke('account:oauth', provider, expectedEmail),
-  /** The version downloaded and waiting for a restart, or null. */
-  updateReady: (): Promise<string | null> => ipcRenderer.invoke('update:status'),
-  onUpdateReady: (fn: (version: string) => void): (() => void) => {
-    const h = (_e: unknown, version: string) => fn(version)
-    ipcRenderer.on('update:ready', h)
-    return () => ipcRenderer.removeListener('update:ready', h)
+  /** The update step under way, or the update waiting for a restart. */
+  updateStatus: (): Promise<UpdateStatus | null> => ipcRenderer.invoke('update:current'),
+  onUpdateStatus: (fn: (status: UpdateStatus) => void): (() => void) => {
+    const h = (_e: unknown, status: UpdateStatus) => fn(status)
+    ipcRenderer.on('update:status', h)
+    return () => ipcRenderer.removeListener('update:status', h)
   },
   installUpdate: (): void => ipcRenderer.send('update:install'),
   onReauthNeeded: (fn: (email: string) => void): (() => void) => {

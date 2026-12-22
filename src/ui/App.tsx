@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHeight } from './hooks/useHeight'
 import type { AccountSummary, Attachment, ScheduledSend, Split } from '../../electron/preload'
+import type { UpdateStatus } from '../../electron/updater'
 import type { MessageListRow } from '../core/store/types'
 import {
   composeOpen,
@@ -34,6 +35,7 @@ import { CommandPalette, type PaletteAction } from './views/CommandPalette'
 import { Compose } from './views/Compose'
 import { Toaster } from './views/Toaster'
 import { dismissToast, showToast, toast } from './toasts'
+import { updateToast } from './updateToast'
 import { RemindPicker } from './views/RemindPicker'
 import { Picker, type PickerItem } from './views/Picker'
 import { RowMenu } from './views/RowMenu'
@@ -307,20 +309,13 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
       action: { label: reauthBusy ? 'Waiting for browser…' : 'Sign in', run: () => void reauth() }
     })
   }, [reauthEmail, reauthBusy, reauth])
-  // An update downloaded in the background (packaged app only): stays until
-  // the restart. Not taken now, it installs at the next quit anyway.
+  // An update downloaded in the background, or each step of Check for Updates…
+  // (packaged app only). Not taken now, it installs at the next quit anyway.
   useEffect(() => {
-    const offer = (version: string | null): void => {
-      if (!version) return
-      toast.info(`Sovo ${version} is ready`, {
-        key: 'update',
-        detail: 'Restart to update.',
-        duration: null,
-        action: { label: 'Restart', run: () => window.api.installUpdate() }
-      })
-    }
-    void window.api.updateReady().then(offer)
-    return window.api.onUpdateReady(offer)
+    const show = (s: UpdateStatus): void => void showToast(updateToast(s, () => window.api.installUpdate()))
+    const off = window.api.onUpdateStatus(show)
+    void window.api.updateStatus().then((s) => s && show(s))
+    return off
   }, [])
   /**
    * Root remounts App with a fresh store for the new account: folders, rows,
