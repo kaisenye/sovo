@@ -1,4 +1,5 @@
 import { AI_CATEGORIES } from '../ai/classify.js'
+import { labelColor, type LabelColor } from '../labelColors.js'
 import { getDb } from '../store/db.js'
 import { markDirtyByMessageId, refreshListRows } from '../store/listRows.js'
 import { IMPORTANT_SQL } from '../store/search.js'
@@ -21,6 +22,8 @@ export interface LocalLabelChoice {
   id: string
   label: string
   checked: boolean
+  /** An own label's colour; null is grey. */
+  color?: LabelColor | null
 }
 
 interface RowState {
@@ -81,12 +84,12 @@ function rowStates(ids: number[]): RowState[] {
   return out
 }
 
-/** Own labels every owning inbox has, by name (ignoring case), in the first inbox's order. */
-function sharedOwnLabels(accountIds: number[]): string[] {
-  const list = getDb().prepare('SELECT name FROM ai_labels WHERE account_id = ? ORDER BY created_at, id')
-  const [first, ...rest] = [...new Set(accountIds)].map((a) => (list.all(a) as { name: string }[]).map((r) => r.name))
+/** Own labels every owning inbox has, by name (ignoring case), in the first inbox's order and colours. */
+function sharedOwnLabels(accountIds: number[]): { name: string; color: string | null }[] {
+  const list = getDb().prepare('SELECT name, color FROM ai_labels WHERE account_id = ? ORDER BY created_at, id')
+  const [first, ...rest] = [...new Set(accountIds)].map((a) => list.all(a) as { name: string; color: string | null }[])
   if (!first) return []
-  return first.filter((n) => rest.every((names) => names.some((x) => x.toLowerCase() === n.toLowerCase())))
+  return first.filter((l) => rest.every((own) => own.some((x) => x.name.toLowerCase() === l.name.toLowerCase())))
 }
 
 /** The picker's local half: checked where every target thread already carries the label. */
@@ -101,10 +104,11 @@ export function localLabelChoices(ids: number[]): LocalLabelChoice[] {
       label: title(c),
       checked: every((r) => r.category === c)
     })),
-    ...sharedOwnLabels(rows.map((r) => r.accountId)).map((n) => ({
-      id: OWN_PREFIX + n,
-      label: n,
-      checked: every((r) => r.own.has(n.toLowerCase()))
+    ...sharedOwnLabels(rows.map((r) => r.accountId)).map((l) => ({
+      id: OWN_PREFIX + l.name,
+      label: l.name,
+      checked: every((r) => r.own.has(l.name.toLowerCase())),
+      color: labelColor(l.color)
     }))
   ]
 }

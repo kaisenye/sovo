@@ -17,6 +17,13 @@ describe('Settings key layers', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves Esc to an input method that is composing', () => {
+    const onClose = vi.fn()
+    cleanups.push(onDialogEscape(onClose))
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }))
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('lets Esc cancel a recording even when Settings listened first', () => {
     const onClose = vi.fn()
     const record = vi.fn()

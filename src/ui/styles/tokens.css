@@ -92,6 +92,7 @@
   --tone-calendar: #1a78c2;
   --tone-support: #a87a00;
   --tone-label: #55555f;
+  --tone-pink: #c2337f;
 
   --shadow-sm: 0 1px 2px rgba(17, 17, 16, 0.05);
   --shadow-md: 0 4px 16px -2px rgba(17, 17, 16, 0.1), 0 1px 3px rgba(17, 17, 16, 0.06);
@@ -139,6 +140,7 @@
   --tone-calendar: #6cc0ff;
   --tone-support: #e8c050;
   --tone-label: #a0a0aa;
+  --tone-pink: #ff8ac6;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 16px -2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -186,8 +188,21 @@
     --tone-calendar: #6cc0ff;
     --tone-support: #e8c050;
     --tone-label: #a0a0aa;
+    --tone-pink: #ff8ac6;
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 16px -2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);
   }
+}
+
+/* An own label's colours (src/core/labelColors.ts), the same hues by name; pink is above. */
+:root {
+  --tone-red: var(--tone-important);
+  --tone-orange: var(--tone-marketing);
+  --tone-yellow: var(--tone-support);
+  --tone-green: var(--tone-billing);
+  --tone-teal: var(--tone-personal);
+  --tone-blue: var(--tone-calendar);
+  --tone-indigo: var(--tone-work);
+  --tone-purple: var(--tone-newsletter);
 }

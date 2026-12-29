@@ -555,7 +555,9 @@ CREATE TRIGGER messages_trgm_au AFTER UPDATE OF subject, from_name, from_addr, b
   VALUES (new.id, new.subject, new.from_name, new.from_addr, new.body_text);
 END;
 `)
-  }
+  },
+  // v26: a colour per custom label, a name from LABEL_COLORS (src/core/labelColors.ts); NULL is grey.
+  (db) => db.exec(`ALTER TABLE ai_labels ADD COLUMN color TEXT;`)
 ]
 
 /** `target` stops early — tests use it to stage data at an older version. */

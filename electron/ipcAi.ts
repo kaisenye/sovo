@@ -14,10 +14,13 @@ import { clearClassifications } from '../src/core/store/ai.js'
 import {
   clearMessageLabels,
   deleteAiLabel,
+  getAiLabel,
   listAiLabels,
+  onlyColorChanged,
   queueLabelBackfill,
   saveAiLabel
 } from '../src/core/store/aiLabels.js'
+import type { LabelColor } from '../src/core/labelColors.js'
 import { gmailLabelChoices, labelColors } from '../src/core/store/labels.js'
 import { getMessage, getSettings, getThread, listFolders, setSetting } from '../src/core/store/repo.js'
 import { ensureBody } from '../src/core/sync/fetchBody.js'
@@ -40,6 +43,8 @@ async function ensureBodies(accountId: number, ids: number[]): Promise<void> {
   if (!a) return
   for (const id of ids) await ensureBody(accountId, a.config, id).catch(() => undefined)
 }
+
+type AiLabelInput = { id?: number; accountId: number; name: string; description: string; color?: LabelColor | null }
 
 /** Phase 4 handlers. Bodies live in `aiHandlers.ts`; this only wires them to IPC and main's stores. */
 export function registerAiIpc(): void {
@@ -80,16 +85,18 @@ export function registerAiIpc(): void {
     const gmail = getAccount(accountId)?.config.provider === 'gmail'
     return {
       provider: gmail ? gmailLabelChoices(listFolders(accountId)) : [],
-      own: listAiLabels(accountId).map((l) => l.name),
+      own: listAiLabels(accountId).map((l) => ({ name: l.name, color: l.color })),
       colors: gmail ? labelColors(accountId) : {}
     }
   })
-  ipcMain.handle('ai:saveLabel', (_e, input: { id?: number; accountId: number; name: string; description: string }) => {
+  ipcMain.handle('ai:saveLabel', (_e, input: AiLabelInput) => {
     try {
       if (!getAccount(input.accountId)) throw new Error('No such inbox')
+      const before = input.id == null ? null : getAiLabel(input.id)
       const label = saveAiLabel(input)
-      if (getAi().status().features.classify) queueLabelBackfill(input.accountId)
-      return { ok: true as const, label }
+      const sorting = getAi().status().features.classify && !onlyColorChanged(before, label)
+      if (sorting) queueLabelBackfill(input.accountId)
+      return { ok: true as const, label, sorting }
     } catch (e) {
       return { ok: false as const, error: e instanceof Error ? e.message : String(e) }
     }

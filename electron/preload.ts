@@ -13,6 +13,7 @@ import type { WriteAction } from '../src/core/ai/write.js'
 import type { ThreadInsights } from '../src/core/ai/insights.js'
 import type { AskSource } from '../src/core/ai/ask.js'
 import type { AiLabel } from '../src/core/store/aiLabels.js'
+import type { LabelColor } from '../src/core/labelColors.js'
 import type { UpdateStatus } from './updater.js'
 
 /** A keydown as main's before-input-event saw it. */
@@ -345,7 +346,9 @@ const api = {
   labelsFor: (ids: number[]): Promise<Record<number, string[]>> =>
     ipcRenderer.invoke('labels:forMessages', ids),
   /** Important, the default categories and the inbox's own labels (any inbox), checked where set. */
-  localLabelChoices: (ids: number[]): Promise<{ id: string; label: string; checked: boolean }[]> =>
+  localLabelChoices: (
+    ids: number[]
+  ): Promise<{ id: string; label: string; checked: boolean; color?: LabelColor | null }[]> =>
     ipcRenderer.invoke('labels:localChoices', ids),
   /** Sets one of those by hand; the AI never overwrites it. */
   setLocalLabel: (ids: number[], id: string, add: boolean): Promise<{ ok: true; written: number } | { ok: false; error: string }> =>
@@ -456,14 +459,19 @@ const api = {
   /** The sidebar's "your labels": the mail server's (Gmail) labels, then the inbox's own. */
   aiSidebarLabels: (
     accountId: number
-  ): Promise<{ provider: string[]; own: string[]; colors: Record<string, { bg: string; fg: string }> }> =>
+  ): Promise<{
+    provider: string[]
+    own: { name: string; color: LabelColor | null }[]
+    colors: Record<string, { bg: string; fg: string }>
+  }> =>
     ipcRenderer.invoke('ai:sidebarLabels', accountId),
   aiSaveLabel: (input: {
     id?: number
     accountId: number
     name: string
     description: string
-  }): Promise<{ ok: true; label: AiLabel } | { ok: false; error: string }> => ipcRenderer.invoke('ai:saveLabel', input),
+    color: LabelColor | null
+  }): Promise<{ ok: true; label: AiLabel; /** The inbox's last 14 days are being sorted again. */ sorting: boolean } | { ok: false; error: string }> => ipcRenderer.invoke('ai:saveLabel', input),
   aiDeleteLabel: (id: number): Promise<{ ok: true; label: AiLabel | null }> => ipcRenderer.invoke('ai:deleteLabel', id),
   aiStatus: (): Promise<AiStatus> => ipcRenderer.invoke('ai:status'),
   /** Write-only: the key goes to the vault in main and is never sent back. */

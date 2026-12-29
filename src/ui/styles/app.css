@@ -619,7 +619,7 @@ button > svg {
   color: var(--tone, var(--tone-label));
 }
 
-/* One hue per tone (tokens.css); custom labels stay neutral. */
+/* One hue per tone (tokens.css); an own label without a colour stays neutral. */
 [data-tone='important'] { --tone: var(--tone-important); }
 [data-tone='personal'] { --tone: var(--tone-personal); }
 [data-tone='work'] { --tone: var(--tone-work); }
@@ -630,6 +630,15 @@ button > svg {
 [data-tone='calendar'] { --tone: var(--tone-calendar); }
 [data-tone='support'] { --tone: var(--tone-support); }
 [data-tone='label'] { --tone: var(--tone-label); }
+[data-tone='red'] { --tone: var(--tone-red); }
+[data-tone='orange'] { --tone: var(--tone-orange); }
+[data-tone='yellow'] { --tone: var(--tone-yellow); }
+[data-tone='green'] { --tone: var(--tone-green); }
+[data-tone='teal'] { --tone: var(--tone-teal); }
+[data-tone='blue'] { --tone: var(--tone-blue); }
+[data-tone='indigo'] { --tone: var(--tone-indigo); }
+[data-tone='purple'] { --tone: var(--tone-purple); }
+[data-tone='pink'] { --tone: var(--tone-pink); }
 
 /* A Gmail label's own colour (set inline as --tone), pulled toward the text
    colour so a pale Gmail hue still reads on either theme. */
@@ -6564,45 +6573,34 @@ button.sidebar-account svg {
 /* ---- Settings → AI → Labels (AiLabelSettings.tsx) ---- */
 
 .ai-labels {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
+  margin-top: var(--space-6);
 }
 
-.ai-labels h3 {
-  margin: 0;
+.ai-labels .settings-primary:disabled {
+  opacity: 0.5;
+  filter: none;
 }
 
-.ai-label-list li {
-  align-items: baseline;
+.ai-labels .setting-text .row-label,
+.ai-label-look .row-label {
+  display: inline-block;
+  max-width: 100%;
 }
 
-.ai-label-list li[data-editing='true'] .row-label {
-  border-color: var(--border-strong);
-}
-
-.ai-label-desc {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-xs);
-  color: var(--text-tertiary);
-}
-
-.ai-label-list li button + button {
-  margin-left: var(--space-2);
+.ai-labels .settings-card + .settings-note {
+  margin-top: var(--space-2);
 }
 
 .ai-label-form {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.ai-label-form input,
-.ai-label-form textarea {
+.ai-label-form > input,
+.ai-label-form > textarea {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -6614,14 +6612,67 @@ button.sidebar-account svg {
   resize: vertical;
 }
 
-.ai-label-form input:focus,
-.ai-label-form textarea:focus {
+.ai-label-form > input:focus,
+.ai-label-form > textarea:focus {
   border-color: var(--border-strong);
+}
+
+/* The chip as it will look, then the colours to pick from. */
+.ai-label-look {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.ai-label-look .row-label {
+  min-width: 0;
+}
+
+.ai-label-swatches {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+}
+
+.ai-label-swatches label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--bg-raised);
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.ai-label-swatches label:hover {
+  transform: scale(1.12);
+}
+
+.ai-label-swatches label:focus-within:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ai-label-swatches input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ai-label-swatches svg {
+  pointer-events: none;
 }
 
 .ai-label-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 
@@ -6630,25 +6681,8 @@ button.sidebar-account svg {
   flex-direction: row;
   justify-content: flex-start;
   gap: var(--space-2);
-  margin: 0;
+  margin: 0 auto 0 0;
   padding: 0;
-}
-
-.ai-label-actions button {
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-}
-
-.ai-label-actions button[type='submit'] {
-  margin-left: auto;
-  color: var(--text-primary);
-}
-
-.ai-label-actions button:disabled {
-  opacity: 0.5;
 }
 
 /* Folders, then Labels, in one scrolling column above Reminders and Tasks. */

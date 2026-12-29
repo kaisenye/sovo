@@ -199,3 +199,16 @@ describe('migration v25 (recipients in search)', () => {
     db.exec("INSERT INTO messages_fts (messages_fts) VALUES ('integrity-check')")
   })
 })
+
+describe('migration v26 (label colours)', () => {
+  it('keeps the labels stored before it, grey', () => {
+    const db = new Database(join(mkdtempSync(join(tmpdir(), 'migrate-')), 't.db'))
+    migrate(db, 25)
+    db.prepare("INSERT INTO accounts (id,email) VALUES (1,'me@x.test')").run()
+    db.prepare("INSERT INTO ai_labels (account_id, name, description, created_at) VALUES (1, 'Dealers', 'Resellers', 1)").run()
+    expect(migrate(db)).toBeGreaterThanOrEqual(26)
+    expect(db.prepare('SELECT name, description, color FROM ai_labels').all()).toEqual([
+      { name: 'Dealers', description: 'Resellers', color: null }
+    ])
+  })
+})

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'fs'
+import { join } from 'path'
+import { LABEL_COLORS } from '../core/labelColors'
 import { DEFAULT_SIDEBAR_LABELS, labelInk, rowChips, yourSidebarLabels } from './labelChips'
 
 const row = (o: {
@@ -72,10 +75,40 @@ describe('sidebar labels', () => {
   })
 
   it('puts the server labels before the inbox\'s own, skipping a name a default already has', () => {
-    expect(yourSidebarLabels({ provider: ['Travel'], own: ['USCIS', 'work'] })).toEqual([
+    expect(yourSidebarLabels({ provider: ['Travel'], own: [{ name: 'USCIS', color: null }, { name: 'work', color: 'red' }] })).toEqual([
       { name: 'Travel', tone: 'label', chip: 'gmail:Travel' },
       { name: 'USCIS', tone: 'label', chip: 'label:USCIS' }
     ])
+  })
+})
+
+describe('own label colours', () => {
+  const own = [
+    { name: 'Dealers', color: 'teal' as const },
+    { name: 'Customers', color: null }
+  ]
+  it('tint the row chip and the sidebar dot; none stays grey', () => {
+    expect(rowChips(row({ ai_labels: 'Dealers,Customers' }), {}, own)).toEqual([
+      { name: 'Dealers', tone: 'teal' },
+      { name: 'Customers', tone: 'label' }
+    ])
+    expect(yourSidebarLabels({ provider: [], own }).map((l) => l.tone)).toEqual(['teal', 'label'])
+  })
+
+  it('never mix with the colour of a Gmail label of the same name', () => {
+    const gmail = { Dealers: { bg: '#4a86e8', fg: '#ffffff' }, Customers: { bg: '#4a86e8', fg: '#ffffff' } }
+    expect(rowChips(row({ ai_labels: 'Customers', server_labels: 'Dealers' }), gmail, own)).toEqual([
+      { name: 'Customers', tone: 'label' },
+      { name: 'Dealers', tone: 'label', color: '#4a86e8' }
+    ])
+  })
+
+  it('has a token and a tone rule for every colour', () => {
+    const css = (f: string) => readFileSync(join(process.cwd(), 'src/ui/styles', f), 'utf8')
+    for (const c of LABEL_COLORS) {
+      expect(css('tokens.css')).toContain(`--tone-${c}:`)
+      expect(css('app.css')).toContain(`[data-tone='${c}'] { --tone: var(--tone-${c}); }`)
+    }
   })
 })
 

@@ -47,7 +47,7 @@ import { ZeroModal } from './views/ZeroModal'
 import { CleanModal } from './views/CleanModal'
 import { ZeroState } from './views/ZeroState'
 import { Settings, type Section as SettingsSection } from './views/Settings'
-import { DEFAULT_SIDEBAR_LABELS, labelInk, yourSidebarLabels, type LabelColors, type SidebarLabel } from './labelChips'
+import { DEFAULT_SIDEBAR_LABELS, labelInk, yourSidebarLabels, type LabelColors, type OwnLabels, type SidebarLabel } from './labelChips'
 import { Tasks } from './views/Tasks'
 import { ShortcutHelp } from './views/ShortcutHelp'
 import { Onboarding } from './views/Onboarding'
@@ -378,6 +378,7 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
   }, [])
   /** Gmail label colours for row chips (v23); empty for other accounts. */
   const [labelColors, setLabelColors] = useState<LabelColors>({})
+  const [ownLabels, setOwnLabels] = useState<OwnLabels>([])
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   /** threadKeyOf the thread whose messages have loaded; the contact pane waits for it. */
@@ -392,6 +393,7 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
     const r = await window.api.aiSidebarLabels(activeAccountId)
     setYourLabels(yourSidebarLabels(r))
     setLabelColors(r.colors)
+    setOwnLabels(r.own)
   }, [activeAccountId])
   const loadSidebarLabelsRef = useRef(loadSidebarLabels)
   loadSidebarLabelsRef.current = loadSidebarLabels
@@ -1551,7 +1553,7 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
           : 'var(--tone-label)'
     const both = local.length > 0 && gmail.length > 0
     const items = [
-      ...local.map((c) => ({ ...c, dot: dotFor(c.id), group: both ? 'Sovo' : undefined })),
+      ...local.map((c) => ({ ...c, dot: c.color ? `var(--tone-${c.color})` : dotFor(c.id), group: both ? 'Sovo' : undefined })),
       ...gmail.map((c) => ({
         id: c,
         label: c,
@@ -2224,6 +2226,7 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
             ) : (
               <MessageList
                 labelColors={labelColors}
+                ownLabels={ownLabels}
                 // A new folder, split or chip remounts the list, so it fades in
                 // from the top instead of swapping rows under the cursor.
                 key={`${activeFolderId}:${splitId}:${chip ?? ''}`}

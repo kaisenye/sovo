@@ -1,3 +1,5 @@
+import { isImeKey } from './ime'
+
 /**
  * Keydown layers for Settings. A key recorder must see Esc before the dialog
  * does, whatever order the listeners were added in. Same-phase listeners on the
@@ -8,7 +10,8 @@
 /** Settings closes on Esc. Document capture: still ahead of App's window-bubble hotkeys. */
 export function onDialogEscape(onClose: () => void, target: Document = document): () => void {
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape') return
+    // Esc that cancels an input method's candidates is not ours.
+    if (e.key !== 'Escape' || isImeKey(e)) return
     e.preventDefault()
     e.stopPropagation()
     onClose()

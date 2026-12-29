@@ -1,3 +1,4 @@
+import { labelColor, type LabelColor } from '../labelColors.js'
 import { getDb } from './db.js'
 
 /** A label the user defined for one inbox (v22 ai_labels). */
@@ -7,6 +8,8 @@ export interface AiLabel {
   name: string
   /** What mail belongs under it, in the user's words: what the classifier matches. */
   description: string
+  /** null: the neutral grey. */
+  color: LabelColor | null
 }
 
 /** Per inbox, like Superhuman's prompt labels. */
@@ -31,27 +34,29 @@ const RESERVED = new Set([
 /** Letters, digits, spaces, `-`, `_`, `&`, `/` and `.`, so `ai:"Name"` always parses. */
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _&/.-]*$/u
 
+const COLUMNS = 'id, account_id, name, description, color'
+const known = (l: AiLabel): AiLabel => ({ ...l, color: labelColor(l.color) })
+
 export function listAiLabels(accountId: number): AiLabel[] {
-  return getDb()
-    .prepare('SELECT id, account_id, name, description FROM ai_labels WHERE account_id = ? ORDER BY created_at, id')
+  const rows = getDb()
+    .prepare(`SELECT ${COLUMNS} FROM ai_labels WHERE account_id = ? ORDER BY created_at, id`)
     .all(accountId) as AiLabel[]
+  return rows.map(known)
 }
 
 export function getAiLabel(id: number): AiLabel | null {
-  return (
-    (getDb().prepare('SELECT id, account_id, name, description FROM ai_labels WHERE id = ?').get(id) as
-      | AiLabel
-      | undefined) ?? null
-  )
+  const l = getDb().prepare(`SELECT ${COLUMNS} FROM ai_labels WHERE id = ?`).get(id) as AiLabel | undefined
+  return l ? known(l) : null
 }
 
 /** Creates or edits a label. Throws a message fit to show when the input is not usable. */
 export function saveAiLabel(
-  input: { id?: number; accountId: number; name: string; description: string },
+  input: { id?: number; accountId: number; name: string; description: string; color?: LabelColor | null },
   now = Date.now()
 ): AiLabel {
   const name = input.name.trim().replace(/\s+/g, ' ')
   const description = input.description.trim()
+  const color = labelColor(input.color)
   if (!name) throw new Error('A label needs a name')
   if (name.length > 40) throw new Error('Keep the name under 40 characters')
   if (!NAME_RE.test(name)) throw new Error('Use letters, numbers and spaces in the name')
@@ -65,10 +70,10 @@ export function saveAiLabel(
   if (clash) throw new Error(`There is already a label called ${name}`)
   if (input.id != null) {
     const changed = db
-      .prepare('UPDATE ai_labels SET name = ?, description = ? WHERE id = ? AND account_id = ?')
-      .run(name, description, input.id, input.accountId).changes
+      .prepare('UPDATE ai_labels SET name = ?, description = ?, color = ? WHERE id = ? AND account_id = ?')
+      .run(name, description, color, input.id, input.accountId).changes
     if (!changed) throw new Error('That label no longer exists')
-    return { id: input.id, account_id: input.accountId, name, description }
+    return { id: input.id, account_id: input.accountId, name, description, color }
   }
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM ai_labels WHERE account_id = ?').get(input.accountId) as {
     n: number
@@ -76,10 +81,23 @@ export function saveAiLabel(
   if (n >= MAX_AI_LABELS) throw new Error(`An inbox can have up to ${MAX_AI_LABELS} labels`)
   const id = Number(
     db
-      .prepare('INSERT INTO ai_labels (account_id, name, description, created_at) VALUES (?, ?, ?, ?)')
-      .run(input.accountId, name, description, now).lastInsertRowid
+      .prepare('INSERT INTO ai_labels (account_id, name, description, color, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(input.accountId, name, description, color, now).lastInsertRowid
   )
-  return { id, account_id: input.accountId, name, description }
+  return { id, account_id: input.accountId, name, description, color }
+}
+
+/**
+ * A save that only recoloured a label: no verdict changes, so sorting the
+ * inbox again would only spend the budget. Saving it unchanged still sorts.
+ */
+export function onlyColorChanged(before: AiLabel | null, after: AiLabel): boolean {
+  return (
+    before != null &&
+    before.name === after.name &&
+    before.description === after.description &&
+    before.color !== after.color
+  )
 }
 
 /** Deletes the label; its verdicts go with it (ON DELETE CASCADE). */

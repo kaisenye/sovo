@@ -10,6 +10,8 @@ import {
   MAX_AI_LABELS,
   messageLabelNames,
   queueLabelBackfill,
+  listAiLabels,
+  onlyColorChanged,
   saveAiLabel
 } from '../store/aiLabels.js'
 import { closeDb, getDb, initDb } from '../store/db.js'
@@ -73,6 +75,27 @@ describe('custom labels', () => {
     expect(() => saveAiLabel({ accountId: 1, name: 'billing', description: 'x' })).toThrow(/built-in/)
     for (let i = 0; i < MAX_AI_LABELS; i++) saveAiLabel({ accountId: 1, name: `L${i}`, description: 'x' })
     expect(() => saveAiLabel({ accountId: 1, name: 'More', description: 'x' })).toThrow(/up to/)
+  })
+})
+
+describe('label colours', () => {
+  it('are kept, changed and cleared; an unknown one is grey', () => {
+    const l = saveAiLabel({ accountId: 1, name: 'Dealers', description: 'Dealers', color: 'teal' })
+    expect(listAiLabels(1)[0].color).toBe('teal')
+    saveAiLabel({ ...l, accountId: 1, color: 'pink' })
+    expect(listAiLabels(1)[0].color).toBe('pink')
+    saveAiLabel({ ...l, accountId: 1, color: null })
+    expect(listAiLabels(1)[0].color).toBeNull()
+    getDb().prepare("UPDATE ai_labels SET color = 'mauve'").run()
+    expect(listAiLabels(1)[0].color).toBeNull()
+  })
+
+  it('sort the inbox again on every save but a recolour', () => {
+    const l = saveAiLabel({ accountId: 1, name: 'Dealers', description: 'Dealers', color: 'teal' })
+    expect(onlyColorChanged(l, { ...l, color: 'red' })).toBe(true)
+    expect(onlyColorChanged(null, l)).toBe(false)
+    expect(onlyColorChanged(l, { ...l })).toBe(false)
+    expect(onlyColorChanged(l, { ...l, color: 'red', description: 'Resellers' })).toBe(false)
   })
 })
 

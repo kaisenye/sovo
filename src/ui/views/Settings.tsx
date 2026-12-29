@@ -255,13 +255,15 @@ export function Settings({
     setSection(next)
   }
 
+  /** Set by a form open inside a section: Esc closes it before Settings. */
+  const closeForm = useRef<(() => void) | null>(null)
   // Document capture, so the shortcut recorder (window capture) gets Esc first.
   // The remove confirm handles its own Esc (cancel), so Settings stays open under it.
   const [removing, setRemoving] = useState<AccountSummary | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
   const [removeBusy, setRemoveBusy] = useState(false)
   useEffect(
-    () => (shortcutsOpen || removing ? undefined : onDialogEscape(onClose)),
+    () => (shortcutsOpen || removing ? undefined : onDialogEscape(() => (closeForm.current ?? onClose)())),
     [onClose, shortcutsOpen, removing]
   )
 
@@ -430,7 +432,7 @@ export function Settings({
 
           {section === 'snippets' && <SnippetSettings />}
 
-          {section === 'ai' && <AiSettings accounts={accounts} activeAccountId={activeAccountId} />}
+          {section === 'ai' && <AiSettings accounts={accounts} activeAccountId={activeAccountId} closeForm={closeForm} />}
 
           {section === 'signature' && (
           <>

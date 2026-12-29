@@ -3,7 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { Clock, Star } from 'lucide-react'
 import type { MessageListRow } from '../../core/store/types'
 import { formatDate, isFlagged, isUnread, recipientLabel, senderLabel } from '../format'
-import { rowChips, type LabelChipView, type LabelColors } from '../labelChips'
+import { rowChips, type LabelChipView, type LabelColors, type OwnLabels } from '../labelChips'
 import { BrandMark } from './BrandMark'
 import { withDateGroups, type ListItem } from '../listGroups'
 
@@ -41,12 +41,14 @@ interface Props {
   groupByDate?: boolean
   /** Gmail label colours, so a label chip wears the colour set in Gmail. */
   labelColors?: LabelColors
+  ownLabels?: OwnLabels
   /** Height of the glass bar floating over the top: rows start below it and scroll under it. */
   topInset?: number
 }
 
 export function MessageList({
   labelColors,
+  ownLabels,
   rows,
   selectedIndex,
   checkedIds,
@@ -182,7 +184,7 @@ export function MessageList({
             const unread =
               r.thread_unread === undefined ? isUnread(r.flags) : r.thread_unread > 0
             const isChecked = checked.has(r.id)
-            const chips = rowChips(r, labelColors)
+            const chips = rowChips(r, labelColors, ownLabels)
             return (
               <div
                 key={r.id}
