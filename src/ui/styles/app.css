@@ -616,7 +616,8 @@ button > svg {
   background: color-mix(in srgb, var(--tone, var(--tone-label)) 12%, var(--bg));
   font-size: var(--text-xs);
   line-height: 16px;
-  color: var(--tone, var(--tone-label));
+  /* Pulled toward the text colour as far as the theme needs (tokens.css). */
+  color: color-mix(in srgb, var(--tone, var(--tone-label)) var(--tone-ink), var(--text-primary));
 }
 
 /* One hue per tone (tokens.css); an own label without a colour stays neutral. */
@@ -640,10 +641,9 @@ button > svg {
 [data-tone='purple'] { --tone: var(--tone-purple); }
 [data-tone='pink'] { --tone: var(--tone-pink); }
 
-/* A Gmail label's own colour (set inline as --tone), pulled toward the text
-   colour so a pale Gmail hue still reads on either theme. */
+/* A Gmail label's own colour (set inline as --tone) can be pale: pulled further. */
 .row-label[data-tone='custom'] {
-  color: color-mix(in srgb, var(--tone) 72%, var(--text-primary));
+  color: color-mix(in srgb, var(--tone) var(--tone-ink-custom), var(--text-primary));
 }
 
 /* Message count, shown only on threads of two or more. Tabular so the digits
@@ -6711,8 +6711,18 @@ button.sidebar-account svg {
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--space-2) var(--space-1);
-  font-size: var(--text-xs);
+  min-height: 24px;
   color: var(--text-tertiary);
+}
+
+.sidebar-labels-head h2 {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: inherit;
+}
+
+.sidebar-labels + .sidebar-labels {
+  padding-top: 0;
 }
 
 .sidebar-labels-add {
@@ -6731,44 +6741,6 @@ button.sidebar-account svg {
 .sidebar-labels-add:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
-}
-
-/* "Your labels": a fold like Scape's "show more"; the chevron turns when open. */
-.sidebar-labels-chevron {
-  margin: 0 -1px;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.sidebar-labels-more[aria-expanded='true'] .sidebar-labels-chevron {
-  transform: rotate(90deg);
-}
-
-.sidebar-labels-more .folder-count {
-  color: var(--text-quaternary);
-}
-
-/* The fold slides to its real height (interpolate-size) and fades. Specific
-   enough to beat `.sidebar-nav .folder-list`: with overflow visible the shut
-   list's rows still spill out and the sidebar scrolls over empty space. */
-.sidebar-nav .sidebar-labels-yours {
-  interpolate-size: allow-keywords;
-  height: 0;
-  overflow: hidden;
-  opacity: 0;
-  transition:
-    height 260ms cubic-bezier(0.25, 1, 0.5, 1),
-    opacity 200ms var(--ease-out);
-}
-
-.sidebar-nav .sidebar-labels-yours[data-open='true'] {
-  height: auto;
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sidebar-labels-yours {
-    transition: none;
-  }
 }
 
 .label-dot {

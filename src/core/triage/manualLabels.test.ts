@@ -37,33 +37,33 @@ describe('labels set by hand', () => {
     const a = put('<q@t>', 1000)
     saveClassification(1, '<1@t>', ai('billing'))
     const labels = localLabelChoices([a]).map((c) => c.label)
-    expect(labels.slice(0, 3)).toEqual(['Important', 'Personal', 'Work'])
+    expect(labels.slice(0, 3)).toEqual(['Important', 'Billing', 'Notification'])
     expect(labels).toContain('Tooling')
-    expect(labels).not.toContain('Other')
+    for (const hidden of ['Other', 'Personal', 'Work']) expect(labels).not.toContain(hidden)
     expect(checked([a])).toEqual(['Billing'])
   })
 
   it('replaces the category, and the AI never takes it back', async () => {
     const a = put('<q@t>', 1000)
     saveClassification(1, '<1@t>', ai('billing'))
-    expect(setLocalLabel([a], 'sovo:cat:work', true)).toBe(1)
-    expect(row().ai_category).toBe('work')
-    expect(checked([a])).toEqual(['Work'])
+    expect(setLocalLabel([a], 'sovo:cat:calendar', true)).toBe(1)
+    expect(row().ai_category).toBe('calendar')
+    expect(checked([a])).toEqual(['Calendar'])
 
     // The classifier writing again, a new reply's verdict, or switching it off.
     saveClassification(1, '<1@t>', ai('marketing'))
     const b = put('<q@t>', 2000)
     saveClassification(1, '<2@t>', ai('newsletter'))
-    expect(row().ai_category).toBe('work')
+    expect(row().ai_category).toBe('calendar')
     clearClassifications()
-    expect(row().ai_category).toBe('work')
+    expect(row().ai_category).toBe('calendar')
 
     // Nothing is asked for a thread the user labelled.
     const f = fakeAi(() => JSON.stringify({ important: true, category: 'support', reason: 'x' }))
     expect(await classifyMessage(f, b)).toBe(false)
     expect(f.calls).toHaveLength(0)
 
-    setLocalLabel([a], 'sovo:cat:work', false)
+    setLocalLabel([a], 'sovo:cat:calendar', false)
     expect(row().ai_category).toBe('other')
   })
 

@@ -85,11 +85,13 @@ const commitOnEnter = (e: React.KeyboardEvent<HTMLInputElement>): void => {
 export function AiSettings({
   accounts,
   activeAccountId,
-  closeForm
+  closeForm,
+  newLabel
 }: {
   accounts: AccountSummary[]
   activeAccountId: number | null
   closeForm: MutableRefObject<(() => void) | null>
+  newLabel: boolean
 }) {
   const [status, setStatus] = useState<AiStatus | null>(null)
   const [model, setModel] = useState('')
@@ -258,6 +260,7 @@ export function AiSettings({
         accounts={accounts}
         activeAccountId={activeAccountId}
         closeForm={closeForm}
+        newLabel={newLabel}
         classifyOn={status.hasKey[ownerFor(status, 'classify')] && status.toggles.classify}
       />
     </>

@@ -1,5 +1,6 @@
 import { AI_CATEGORIES } from '../ai/classify.js'
 import { labelColor, type LabelColor } from '../labelColors.js'
+import { isShownCategory } from '../shownCategories.js'
 import { getDb } from '../store/db.js'
 import { markDirtyByMessageId, refreshListRows } from '../store/listRows.js'
 import { IMPORTANT_SQL } from '../store/search.js'
@@ -99,7 +100,7 @@ export function localLabelChoices(ids: number[]): LocalLabelChoice[] {
   const every = (f: (r: RowState) => boolean): boolean => rows.every(f)
   return [
     { id: IMPORTANT_ID, label: 'Important', checked: every((r) => r.important) },
-    ...AI_CATEGORIES.filter((c) => c !== 'other').map((c) => ({
+    ...AI_CATEGORIES.filter(isShownCategory).map((c) => ({
       id: CATEGORY_PREFIX + c,
       label: title(c),
       checked: every((r) => r.category === c)

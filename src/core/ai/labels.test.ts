@@ -72,7 +72,8 @@ describe('custom labels', () => {
   it('refuse a name the search operator cannot carry, a missing description, and an eleventh label', () => {
     expect(() => saveAiLabel({ accountId: 1, name: 'a,b', description: 'x' })).toThrow(/letters/)
     expect(() => saveAiLabel({ accountId: 1, name: 'Ok', description: ' ' })).toThrow(/Describe/)
-    expect(() => saveAiLabel({ accountId: 1, name: 'billing', description: 'x' })).toThrow(/built-in/)
+    expect(() => saveAiLabel({ accountId: 1, name: 'billing', description: 'x' })).toThrow(/already uses/)
+    expect(() => saveAiLabel({ accountId: 1, name: 'Work', description: 'x' })).toThrow(/already uses/)
     for (let i = 0; i < MAX_AI_LABELS; i++) saveAiLabel({ accountId: 1, name: `L${i}`, description: 'x' })
     expect(() => saveAiLabel({ accountId: 1, name: 'More', description: 'x' })).toThrow(/up to/)
   })

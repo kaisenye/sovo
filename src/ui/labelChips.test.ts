@@ -48,10 +48,17 @@ describe('rowChips', () => {
     ])
   })
 
+  it('never shows Personal or Work, only a Gmail label of that name', () => {
+    expect(rowChips(row({ ai_important: 1, ai_category: 'work' })).map((c) => c.name)).toEqual(['Important'])
+    expect(rowChips(row({ ai_category: 'personal' }))).toEqual([])
+    expect(rowChips(row({ ai_category: 'work', server_labels: 'Work' })).map((c) => c.name)).toEqual(['Work'])
+    expect(yourSidebarLabels({ provider: ['Work'], own: [] }).map((l) => l.chip)).toEqual(['gmail:Work'])
+  })
+
   it('keeps every label: the row stacks three or more', () => {
-    expect(rowChips(row({ ai_important: 1, ai_category: 'work', ai_labels: 'A,B,C' })).map((c) => c.name)).toEqual([
+    expect(rowChips(row({ ai_important: 1, ai_category: 'support', ai_labels: 'A,B,C' })).map((c) => c.name)).toEqual([
       'Important',
-      'Work',
+      'Support',
       'A',
       'B',
       'C'
@@ -60,11 +67,9 @@ describe('rowChips', () => {
 })
 
 describe('sidebar labels', () => {
-  it('always lists Important and every category but Other', () => {
+  it('always lists Important and every category but Personal, Work and Other', () => {
     expect(DEFAULT_SIDEBAR_LABELS.map((l) => l.name)).toEqual([
       'Important',
-      'Personal',
-      'Work',
       'Billing',
       'Notification',
       'Marketing',
@@ -75,7 +80,7 @@ describe('sidebar labels', () => {
   })
 
   it('puts the server labels before the inbox\'s own, skipping a name a default already has', () => {
-    expect(yourSidebarLabels({ provider: ['Travel'], own: [{ name: 'USCIS', color: null }, { name: 'work', color: 'red' }] })).toEqual([
+    expect(yourSidebarLabels({ provider: ['Travel'], own: [{ name: 'USCIS', color: null }, { name: 'support', color: 'red' }] })).toEqual([
       { name: 'Travel', tone: 'label', chip: 'gmail:Travel' },
       { name: 'USCIS', tone: 'label', chip: 'label:USCIS' }
     ])

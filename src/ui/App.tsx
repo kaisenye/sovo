@@ -46,7 +46,7 @@ import { usePreview } from './attachmentKind'
 import { ZeroModal } from './views/ZeroModal'
 import { CleanModal } from './views/CleanModal'
 import { ZeroState } from './views/ZeroState'
-import { Settings, type Section as SettingsSection } from './views/Settings'
+import { Settings } from './views/Settings'
 import { DEFAULT_SIDEBAR_LABELS, labelInk, yourSidebarLabels, type LabelColors, type OwnLabels, type SidebarLabel } from './labelChips'
 import { Tasks } from './views/Tasks'
 import { ShortcutHelp } from './views/ShortcutHelp'
@@ -354,10 +354,13 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
     const t = setTimeout(() => setScreenSwap(null), 400)
     return () => clearTimeout(t)
   }, [settingsOpen])
-  /** The page Settings opens on; set by the sidebar's Labels +. */
-  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>()
-  /** The sidebar's "Your labels": Gmail labels, then the inbox's own (Settings → AI). */
-  const [yourLabels, setYourLabels] = useState<SidebarLabel[]>([])
+  /** Settings opens on AI with the new label form (the sidebar's +). */
+  const [settingsNewLabel, setSettingsNewLabel] = useState(false)
+  useEffect(() => {
+    if (!settingsOpen) setSettingsNewLabel(false)
+  }, [settingsOpen])
+  /** The sidebar's "Your labels": Gmail labels, then the inbox's own (Settings → AI). null until read. */
+  const [yourLabels, setYourLabels] = useState<SidebarLabel[] | null>(null)
   /** ⌘B / the tab bar's panel button. Remembered per window; storage may be unavailable. */
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -2031,10 +2034,9 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
           theme={theme}
           onSignature={onSignature}
           onTheme={onTheme}
-          initialSection={settingsSection}
+          newLabel={settingsNewLabel}
           onClose={() => {
             setSettingsOpen(false)
-            setSettingsSection(undefined)
           }}
         />
       ) : (
@@ -2082,8 +2084,8 @@ export default function App({ onSwitchAccount, onPainted }: AppProps) {
         yourLabels={yourLabels}
         activeChip={folders.find((f) => f.id === activeFolderId)?.role === 'inbox' ? chip : null}
         onLabel={openLabel}
-        onManageLabels={() => {
-          setSettingsSection('ai')
+        onNewLabel={() => {
+          setSettingsNewLabel(true)
           setSettingsOpen(true)
         }}
         onHide={toggleSidebar}

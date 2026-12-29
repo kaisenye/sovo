@@ -30,11 +30,11 @@ interface Props {
   theme: Theme
   onTheme: (theme: Theme) => void
   onClose: () => void
-  /** The page Settings opens on (the sidebar's + opens AI, where labels live). */
-  initialSection?: Section
+  /** Open on AI with the new label form (the sidebar's +). */
+  newLabel?: boolean
 }
 
-export type Section = 'general' | 'triage' | 'shortcuts' | 'snippets' | 'ai' | 'signature'
+type Section = 'general' | 'triage' | 'shortcuts' | 'snippets' | 'ai' | 'signature'
 
 interface SectionInfo {
   id: Section
@@ -87,7 +87,7 @@ export function Settings({
   theme,
   onTheme,
   onClose,
-  initialSection
+  newLabel = false
 }: Props) {
   const editorRef = useRef<HTMLDivElement>(null)
   /**
@@ -103,7 +103,9 @@ export function Settings({
     (html: string) => onSignature(sigAccountRef.current, html),
     [onSignature]
   )
-  const [section, setSection] = useState<Section>(initialSection ?? 'general')
+  const [section, setSection] = useState<Section>(newLabel ? 'ai' : 'general')
+  /** Only for the page Settings opened on: coming back to AI later shows the list. */
+  const [startNewLabel, setStartNewLabel] = useState(newLabel)
   const [query, setQuery] = useState('')
   const [saved, setSaved] = useState(false)
   const [linkError, setLinkError] = useState<string | null>(null)
@@ -253,6 +255,7 @@ export function Settings({
   const show = (next: Section): void => {
     flushRef.current()
     setSection(next)
+    setStartNewLabel(false)
   }
 
   /** Set by a form open inside a section: Esc closes it before Settings. */
@@ -432,7 +435,7 @@ export function Settings({
 
           {section === 'snippets' && <SnippetSettings />}
 
-          {section === 'ai' && <AiSettings accounts={accounts} activeAccountId={activeAccountId} closeForm={closeForm} />}
+          {section === 'ai' && <AiSettings accounts={accounts} activeAccountId={activeAccountId} closeForm={closeForm} newLabel={startNewLabel} />}
 
           {section === 'signature' && (
           <>

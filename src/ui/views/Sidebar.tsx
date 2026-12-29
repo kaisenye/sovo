@@ -1,5 +1,5 @@
-import { useState, type CSSProperties } from 'react'
-import { CheckSquare, ChevronRight, Clock, Keyboard, PanelLeft, PenSquare, Plus, Search, Settings as SettingsIcon } from 'lucide-react'
+import { type CSSProperties } from 'react'
+import { CheckSquare, Clock, Keyboard, PanelLeft, PenSquare, Plus, Search, Settings as SettingsIcon } from 'lucide-react'
 import type { AccountSummary } from '../../../electron/preload'
 import { AccountSwitcher } from './AccountSwitcher'
 import type { Folder } from '../../core/store/types'
@@ -28,36 +28,18 @@ interface Props {
   tasksActive: boolean
   openTasks: number
   unread?: Record<number, number>
-  /** Labels every inbox has (Important and the AI categories), always shown. */
+  /** Labels every inbox has: Important and the AI categories that show. */
   defaultLabels: SidebarLabel[]
-  /** The inbox's own: Gmail labels, then Settings → AI labels. Collapsed until opened. */
-  yourLabels: SidebarLabel[]
+  /** The inbox's own: Gmail labels, then Settings → AI labels. Listed above the defaults;
+      null until read, and no labels show before that, so the defaults never jump down. */
+  yourLabels: SidebarLabel[] | null
   /** The chip the Inbox is filtered on when it came from here, else null. */
   activeChip: ChipId | null
   onLabel: (chip: ChipId) => void
-  /** Settings → AI, where labels are added and edited. */
-  onManageLabels: () => void
+  /** Settings → AI with the new label form open. */
+  onNewLabel: () => void
   /** ⌘B: fold the sidebar away (the tab bar shows the button while it is folded). */
   onHide: () => void
-}
-
-const YOURS_KEY = 'sovo.sidebar.yourLabels'
-
-/** Whether "Your labels" was left open. A per-window convenience: storage may be unavailable. */
-function readYoursOpen(): boolean {
-  try {
-    return localStorage.getItem(YOURS_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-function writeYoursOpen(open: boolean): void {
-  try {
-    localStorage.setItem(YOURS_KEY, open ? '1' : '0')
-  } catch {
-    // Not remembered; it still toggles.
-  }
 }
 
 /** Special-use folders first, in the order a human expects them. */
@@ -90,7 +72,7 @@ export function Sidebar({
   yourLabels,
   activeChip,
   onLabel,
-  onManageLabels,
+  onNewLabel,
   onHide
 }: Props) {
   // Tasks opens over the current view; while it is open nothing else in the
@@ -99,13 +81,6 @@ export function Sidebar({
   const sorted = [...folders].sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))
   // A label view is its own place: the label is highlighted, not the Inbox under it.
   const labelOn = chipLabel(activeChip) !== null
-  // Your labels stay folded (Scape's "show more") unless opened, or the list is filtered on one of them.
-  const [yoursOpen, setYoursOpen] = useState(readYoursOpen)
-  const showYours = yoursOpen || yourLabels.some((l) => l.chip === activeChip)
-  const toggleYours = (): void => {
-    setYoursOpen(!showYours)
-    writeYoursOpen(!showYours)
-  }
   const labelItem = (l: SidebarLabel) => (
     <li key={l.chip}>
       <button
@@ -125,6 +100,21 @@ export function Sidebar({
         <span className="folder-name">{l.name}</span>
       </button>
     </li>
+  )
+
+  const addLabel = (
+    <button
+      type="button"
+      className="sidebar-labels-add"
+      title="New label"
+      aria-label="New label"
+      onClick={(e) => {
+        e.currentTarget.blur()
+        onNewLabel()
+      }}
+    >
+      <Plus size={13} strokeWidth={1.75} />
+    </button>
   )
 
   return (
@@ -212,46 +202,26 @@ export function Sidebar({
           })}
         </ul>
 
-        {/* Labels under the folders (Scape's colour dots); each one filters the Inbox. */}
-        <div className="sidebar-labels">
-          <div className="sidebar-labels-head">
-            <span>Labels</span>
-            <button
-              type="button"
-              className="sidebar-labels-add"
-              title="Add or edit labels"
-              aria-label="Add or edit labels"
-              onClick={(e) => {
-                e.currentTarget.blur()
-                onManageLabels()
-              }}
-            >
-              <Plus size={13} strokeWidth={1.75} />
-            </button>
+        {/* Labels under the folders (Scape's colour dots); each one filters the Inbox.
+            Yours first; the + sits on whichever title comes first. */}
+        {yourLabels && yourLabels.length > 0 && (
+          <div className="sidebar-labels">
+            <div className="sidebar-labels-head">
+              <h2>Your labels</h2>
+              {addLabel}
+            </div>
+            <ul className="folder-list">{yourLabels.map(labelItem)}</ul>
           </div>
-          <ul className="folder-list">{defaultLabels.map(labelItem)}</ul>
-          {yourLabels.length > 0 && (
-            <>
-              <button
-                type="button"
-                className="folder-item sidebar-labels-more"
-                aria-expanded={showYours}
-                onClick={(e) => {
-                  e.currentTarget.blur()
-                  toggleYours()
-                }}
-              >
-                <ChevronRight className="folder-icon sidebar-labels-chevron" size={14} strokeWidth={1.75} />
-                <span className="folder-name">Your labels</span>
-                <span className="folder-count">{yourLabels.length}</span>
-              </button>
-              {/* Always rendered so it can slide open and shut; inert while shut. */}
-              <ul className="folder-list sidebar-labels-yours" data-open={showYours} inert={!showYours}>
-                {yourLabels.map(labelItem)}
-              </ul>
-            </>
-          )}
-        </div>
+        )}
+        {yourLabels && (
+          <div className="sidebar-labels">
+            <div className="sidebar-labels-head">
+              <h2>{yourLabels.length > 0 ? 'Default labels' : 'Labels'}</h2>
+              {yourLabels.length === 0 && addLabel}
+            </div>
+            <ul className="folder-list">{defaultLabels.map(labelItem)}</ul>
+          </div>
+        )}
       </div>
 
       <div className="sidebar-tasks">

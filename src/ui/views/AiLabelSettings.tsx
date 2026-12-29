@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { Check } from 'lucide-react'
 import type { AccountSummary, AiLabel } from '../../../electron/preload'
 import { LABEL_COLORS, type LabelColor } from '../../core/labelColors'
-import { AI_CATEGORY_NAMES } from '../labelChips'
+import { DEFAULT_SIDEBAR_LABELS } from '../labelChips'
 
-/** The classifier's fixed categories, the first few by name (the sidebar lists them all). */
-const FIXED = `${AI_CATEGORY_NAMES.slice(0, 3).join(', ')} and friends`
+/** The built-in labels, the first few by name (the sidebar lists them all). */
+const FIXED = `${DEFAULT_SIDEBAR_LABELS.slice(0, 3).map((l) => l.name).join(', ')} and friends`
 
 /** The Inbox split a label can add (Tab cycles splits); deleting the label removes it again. */
 const splitQuery = (name: string): string => `ai:"${name}"`
@@ -17,6 +17,8 @@ interface Props {
   classifyOn: boolean
   /** Settings' Esc calls this first while the form is open. */
   closeForm: MutableRefObject<(() => void) | null>
+  /** Start with the new label form open (the sidebar's +). */
+  newLabel: boolean
 }
 
 /**
@@ -26,13 +28,13 @@ interface Props {
  * only its colour changed. The form opens in the card: on top for a new label,
  * in the row's place for an edit.
  */
-export function AiLabelSettings({ accounts, activeAccountId, classifyOn, closeForm }: Props) {
+export function AiLabelSettings({ accounts, activeAccountId, classifyOn, closeForm, newLabel }: Props) {
   const [accountId, setAccountId] = useState<number | null>(
     accounts.some((a) => a.accountId === activeAccountId) ? activeAccountId : (accounts[0]?.accountId ?? null)
   )
   const [labels, setLabels] = useState<AiLabel[]>([])
   /** The label being edited, 'new', or null with the form closed. */
-  const [editing, setEditing] = useState<number | 'new' | null>(null)
+  const [editing, setEditing] = useState<number | 'new' | null>(newLabel ? 'new' : null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [color, setColor] = useState<LabelColor | null>(null)
@@ -64,6 +66,10 @@ export function AiLabelSettings({ accounts, activeAccountId, classifyOn, closeFo
   }
   const root = useRef<HTMLDivElement>(null)
   const saving = useRef(false)
+  // The card sits below the AI settings: bring the form into view.
+  useEffect(() => {
+    if (newLabel) root.current?.querySelector('form')?.scrollIntoView({ block: 'center' })
+  }, [newLabel])
   useEffect(() => {
     if (editing == null) return
     closeForm.current = close

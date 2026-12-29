@@ -1,10 +1,11 @@
 import type { LabelColor } from '../core/labelColors'
+import { isShownCategory } from '../core/shownCategories'
 import type { MessageListRow } from '../core/store/types'
 import { gmailChip, labelChip, type ChipId } from './chips'
 
-import { AI_CATEGORY_IDS, AI_CATEGORY_NAMES, categoryName, type AiCategoryId } from './categories'
+import { AI_CATEGORY_IDS, categoryName, type AiCategoryId } from './categories'
 
-export { AI_CATEGORY_NAMES, categoryName }
+export { categoryName }
 
 /** A chip's colour: Important, one per category, an own label's pick, or `label` (grey). */
 export type ChipTone = 'important' | 'label' | AiCategoryId | LabelColor
@@ -42,7 +43,7 @@ export function labelInk(c: { bg: string; fg: string } | undefined): string | un
 
 /**
  * Scape's row chips: Important when the classifier said so, then the category
- * ("Other" says nothing, so it is left out), then the inbox's own labels, then
+ * (Personal, Work and Other never show: `isShownCategory`), then the inbox's own labels, then
  * its Gmail labels. A name already shown is not repeated.
  */
 export function rowChips(
@@ -53,7 +54,7 @@ export function rowChips(
   const chips: LabelChipView[] = []
   if (r.ai_important === 1) chips.push({ name: 'Important', tone: 'important' })
   const cat = r.ai_category?.toLowerCase()
-  if (cat && cat !== 'other') chips.push({ name: categoryName(cat), tone: cat as ChipTone })
+  if (cat && isShownCategory(cat)) chips.push({ name: categoryName(cat), tone: cat as ChipTone })
   const seen = new Set(chips.map((c) => c.name.toLowerCase()))
   const fresh = (name: string): boolean => !!name && !seen.has(name.toLowerCase()) && !!seen.add(name.toLowerCase())
   for (const name of (r.ai_labels?.split(',') ?? []).filter(fresh)) {
@@ -74,11 +75,11 @@ export interface SidebarLabel extends LabelChipView {
 
 /**
  * The labels every inbox has: Important, then each AI category in the
- * classifier's order. Other is left out: it says nothing about the mail.
+ * classifier's order, without the ones that never show (`isShownCategory`).
  */
 export const DEFAULT_SIDEBAR_LABELS: SidebarLabel[] = [
   { name: 'Important', tone: 'important', chip: labelChip('Important') },
-  ...AI_CATEGORY_IDS.filter((id) => id !== 'other').map((id) => ({
+  ...AI_CATEGORY_IDS.filter(isShownCategory).map((id) => ({
     name: categoryName(id),
     tone: id,
     chip: labelChip(categoryName(id))

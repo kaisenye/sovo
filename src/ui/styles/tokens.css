@@ -93,6 +93,9 @@
   --tone-support: #a87a00;
   --tone-label: #55555f;
   --tone-pink: #c2337f;
+  /* How much of the hue a chip's text keeps (the rest is --text-primary): 4.5:1 on its tint. */
+  --tone-ink: 78%;
+  --tone-ink-custom: 42%;
 
   --shadow-sm: 0 1px 2px rgba(17, 17, 16, 0.05);
   --shadow-md: 0 4px 16px -2px rgba(17, 17, 16, 0.1), 0 1px 3px rgba(17, 17, 16, 0.06);
@@ -141,6 +144,8 @@
   --tone-support: #e8c050;
   --tone-label: #a0a0aa;
   --tone-pink: #ff8ac6;
+  --tone-ink: 100%;
+  --tone-ink-custom: 72%;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 16px -2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -189,6 +194,8 @@
     --tone-support: #e8c050;
     --tone-label: #a0a0aa;
     --tone-pink: #ff8ac6;
+    --tone-ink: 100%;
+    --tone-ink-custom: 72%;
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 16px -2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);
